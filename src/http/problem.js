@@ -38,7 +38,7 @@ const Problem = (config) => {
    */
   const build = (code, detail) => {
     const status = problems.statusOf(code);
-    if (status === undefined) throw new Error(`unknown error code: ${code}`);
+    if (status === null) throw new Error(`unknown error code: ${code}`);
 
     return {
       type: `${baseUrl}${code.toLowerCase()}`,

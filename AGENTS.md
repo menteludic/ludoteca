@@ -8,6 +8,7 @@ Aplicación de préstamo de juegos para los eventos de la asociación. Este fich
 |---|---|
 | Instalar | `make install` (`npm ci`, requiere `package-lock.json` en el repo) |
 | Comprobar todo | `make check` = lint + tipos + pruebas con cobertura + banco de pruebas del script de despliegue |
+| Auditar dependencias | `npm audit --audit-level=high` — el pipeline lo ejecuta además de `make check`, y ahí se para el merge |
 | Solo pruebas | `make test` |
 | Arrancar | `make start` |
 | Despliegue local | `docker compose up` con `deploy/compose.yaml` adaptado |
@@ -62,6 +63,14 @@ export {Result};
 | Es puro y no tiene configuración (`Result`, `Health`) | Lo construye el compositor una vez y viaja en el objeto de dependencias del caso de uso. |
 
 Un caso de uso recibe las dependencias primero y los datos después: `createLoan(deps, input)`. Así añadir un módulo no cambia la firma de cada llamada, y el dominio sigue recibiendo datos y devolviendo datos. Dentro de una función pura no se instancia nada.
+
+### Estilo de funciones
+
+- **La función devuelve lo que su nombre dice.** Si devuelve un booleano, empieza por `is`, `has` o `needs` (`isAcceptable`, `hasLengthAtLeast`, `needsRehash`). Si devuelve un motivo, el nombre lo anuncia (`validateLength` devuelve el motivo o `null`). `verify` no dice si contesta sí o no; `matches` sí.
+- **Nunca `undefined` como valor de retorno.** O un valor, o `null`. `undefined` queda para lo que el lenguaje produce al leer algo que no existe.
+- **Predicados pequeños, combinados con Ramda.** `R.both`, `R.all`, `R.either`, `R.ifElse`, `R.cond` y `R.complement` componen la regla; `R.compose` es para transformaciones, no para combinar booleanos. Una comparación suelta se queda nativa, sin envolverla por envolverla.
+- **El curry es una firma.** `hasLengthAtLeast(12)` devuelve el predicado y el número queda al lado de su nombre; no se pasan dos argumentos donde cabe uno.
+- **Lo genérico va a `src/domain/utilities.js`**: preguntas que no saben nada de juegos (`isString`, `hasLengthAtLeast`, `isPositiveWholeNumber`). Entra cuando un segundo módulo lo necesita; cuando la lista crezca, se parte por cometido (`Strings`, `Numbers`) sin tocar a quien la usa.
 
 ### Ramda
 

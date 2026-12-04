@@ -48,13 +48,13 @@ test('every code of the catalogue has a status and a unique name', () => {
   for (const code of codes) {
     assert.equal(typeof problems.statusOf(code), 'number');
   }
-  assert.equal(problems.statusOf('NOT_A_CODE'), undefined);
+  assert.equal(problems.statusOf('NOT_A_CODE'), null);
 });
 
 test('a code that is not in the catalogue has no status, it is not guessed', () => {
   assert.equal(problems.isKnown('INVENTED_CODE'), false);
   assert.equal(problems.isKnown(''), false);
-  assert.equal(problems.statusOf('INVENTED_CODE'), undefined);
+  assert.equal(problems.statusOf('INVENTED_CODE'), null);
 });
 
 test('the catalogue cannot be modified from outside', () => {

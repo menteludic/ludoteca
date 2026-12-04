@@ -15,6 +15,7 @@ import {existsSync, readFileSync, readdirSync, statSync, unlinkSync} from 'node:
 import {basename, dirname, join} from 'node:path';
 
 import {Health} from './app/health.js';
+import {Utilities} from './domain/utilities.js';
 import {Passwords} from './infra/auth/passwords.js';
 import {Prune} from './infra/files/prune.js';
 import {Database} from './infra/sqlite/database.js';
@@ -55,11 +56,11 @@ const log = (event) => console.log(JSON.stringify(event));
  *
  * @param {string[]} args Remaining arguments.
  * @param {string} flag Option name, dashes included (`--to`).
- * @returns {string | undefined} Found value.
+ * @returns {string | null} Found value, or `null` when the flag is not there.
  */
 const option = (args, flag) => {
   const index = args.indexOf(flag);
-  return index === -1 ? undefined : args[index + 1];
+  return index === -1 ? null : args[index + 1] ?? null;
 };
 
 /**
@@ -119,7 +120,7 @@ const backup = (args) => {
   const target = option(args, '--to');
   const keep = Number.parseInt(option(args, '--keep') ?? '', 10);
 
-  if (target === undefined) {
+  if (target === null) {
     log({command: 'backup', error: 'missing --to'});
     return EXIT_USAGE;
   }
@@ -142,11 +143,6 @@ const backup = (args) => {
 };
 
 /**
- * Minimum length of a password (SEC-01).
- */
-const MIN_PASSWORD_LENGTH = 12;
-
-/**
  * Prints the outcome of a failed command and returns its exit code.
  *
  * @param {string} error Stable reason, never a sentence.
@@ -167,17 +163,22 @@ const refuse = (error) => {
  * @returns {number} Exit code.
  */
 const createAdmin = (args) => {
-  const email = option(args, '--email')?.trim().toLowerCase();
-  const firstName = option(args, '--first-name')?.trim();
-  const lastName = option(args, '--last-name')?.trim();
+  const email = option(args, '--email')?.trim().toLowerCase() ?? null;
+  const firstName = option(args, '--first-name')?.trim() ?? null;
+  const lastName = option(args, '--last-name')?.trim() ?? null;
   const inline = option(args, '--password');
 
-  if (email === undefined || email === '') return refuse('missing --email');
+  if (email === null || email === '') return refuse('missing --email');
   if (!email.includes('@')) return refuse('invalid --email');
-  if (firstName === undefined || firstName === '') return refuse('missing --first-name');
+  if (firstName === null || firstName === '') return refuse('missing --first-name');
 
   const password = (inline ?? readFileSync(0, 'utf8')).trim();
-  if (password.length < MIN_PASSWORD_LENGTH) return refuse('password too short');
+  const passwords = Passwords({
+    crypto: {scryptSync, randomBytes, timingSafeEqual},
+    utilities: Utilities(),
+  });
+  const refused = passwords.validateLength(password);
+  if (refused !== null) return refuse(refused);
 
   const database = Database({path: DATABASE_PATH});
 
@@ -187,7 +188,7 @@ const createAdmin = (args) => {
   }
 
   const id = randomUUID();
-  const hash = Passwords({crypto: {scryptSync, randomBytes, timingSafeEqual}}).hash(password);
+  const hash = passwords.hash(password);
   const now = clock();
 
   database.prepare(`
