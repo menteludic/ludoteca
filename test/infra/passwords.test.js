@@ -58,3 +58,36 @@ test('a stored value whose key is too short is refused', () => {
 
   assert.equal(passwords.verify('correct horse battery staple', fields.join('$')), false);
 });
+
+test('the stored value carries exactly 32 salt bytes and 64 key bytes', () => {
+  const [, , , , salt, key] = passwords.hash('correct horse battery staple').split('$');
+
+  assert.equal(Buffer.from(/** @type {string} */ (salt), 'base64').length, 32);
+  assert.equal(Buffer.from(/** @type {string} */ (key), 'base64').length, 64);
+});
+
+test('a password shorter than the policy is refused before hashing', () => {
+  assert.equal(passwords.validate('corta'), 'password too short');
+  assert.equal(passwords.validate(''), 'password too short');
+  assert.equal(passwords.validate(/** @type {any} */ (undefined)), 'password too short');
+  assert.equal(passwords.validate('doce letras!'), undefined);
+  assert.equal(passwords.validate('una frase larga de verdad'), undefined);
+});
+
+test('a stored value with other work factors asks to be rewritten', () => {
+  const stored = passwords.hash('correct horse battery staple');
+  const older = stored.replace('$131072$', '$16384$');
+
+  assert.equal(passwords.needsRehash(stored), false);
+  assert.equal(passwords.needsRehash(older), true);
+  assert.equal(passwords.needsRehash('not-a-hash'), true);
+  assert.equal(passwords.needsRehash(''), true);
+});
+
+test('the seed of a hash is never the same twice, so two accounts do not share it', () => {
+  const first = passwords.hash('una frase larga de verdad').split('$');
+  const second = passwords.hash('una frase larga de verdad').split('$');
+
+  assert.notEqual(first[4], second[4]);
+  assert.notEqual(first[5], second[5]);
+});

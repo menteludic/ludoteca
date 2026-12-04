@@ -17,7 +17,7 @@ const cli = 'src/cli.js';
  * @param {string[]} args Command arguments.
  * @param {string} databasePath Database file path.
  * @param {string} [input] Text handed to the process on stdin.
- * @returns {{status: number | null, stdout: string}} Process result.
+ * @returns {{status: number | null, stdout: string, stderr: string}} Process result.
  */
 const runCli = (args, databasePath, input) => {
   const result = spawnSync(process.execPath, [cli, ...args], {
@@ -26,7 +26,7 @@ const runCli = (args, databasePath, input) => {
     env: {...process.env, DATABASE_PATH: databasePath, APP_VERSION: 'sha-abc1234', NODE_NO_WARNINGS: '1'},
   });
 
-  return {status: result.status, stdout: result.stdout};
+  return {status: result.status, stdout: result.stdout, stderr: result.stderr};
 };
 
 /**
@@ -164,4 +164,26 @@ test('create-admin refuses a short password and a missing email', () => {
     '--password', 'una frase larga de verdad'], database);
   assert.equal(noEmail.status, 2);
   assert.equal(JSON.parse(noEmail.stdout).error, 'missing --email');
+});
+
+test('the password never reaches the output, neither on success nor on failure', () => {
+  const database = join(mkdtempSync(join(tmpdir(), 'ludoteca-cli-')), 'ludoteca.db');
+  runCli(['migrate'], database);
+  const secret = 'una frase que no debe salir';
+  const args = ['create-admin', '--email', 'ana@example.org', '--first-name', 'Ana',
+    '--password', secret];
+
+  const first = runCli(args, database);
+  const twice = runCli(args, database);
+  const short = runCli(['create-admin', '--email', 'bea@example.org', '--first-name',
+    'Bea', '--password', 'corta'], database);
+
+  for (const run of [first, twice, short]) {
+    for (const output of [run.stdout, run.stderr]) {
+      assert.equal(output.includes(secret), false);
+      assert.equal(output.includes('corta'), false);
+      assert.equal(output.includes('scrypt$'), false);
+    }
+  }
+  assert.equal(JSON.parse(twice.stdout).error, 'email already taken');
 });
