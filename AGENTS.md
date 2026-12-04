@@ -8,6 +8,7 @@ Aplicación de préstamo de juegos para los eventos de la asociación. Este fich
 |---|---|
 | Instalar | `make install` (`npm ci`, requiere `package-lock.json` en el repo) |
 | Comprobar todo | `make check` = lint + tipos + pruebas con cobertura + banco de pruebas del script de despliegue |
+| Auditar dependencias | `npm audit --audit-level=high` — el pipeline lo ejecuta además de `make check`, y ahí se para el merge |
 | Solo pruebas | `make test` |
 | Arrancar | `make start` |
 | Despliegue local | `docker compose up` con `deploy/compose.yaml` adaptado |
