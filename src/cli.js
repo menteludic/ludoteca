@@ -142,11 +142,6 @@ const backup = (args) => {
 };
 
 /**
- * Minimum length of a password (SEC-01).
- */
-const MIN_PASSWORD_LENGTH = 12;
-
-/**
  * Prints the outcome of a failed command and returns its exit code.
  *
  * @param {string} error Stable reason, never a sentence.
@@ -177,7 +172,9 @@ const createAdmin = (args) => {
   if (firstName === undefined || firstName === '') return refuse('missing --first-name');
 
   const password = (inline ?? readFileSync(0, 'utf8')).trim();
-  if (password.length < MIN_PASSWORD_LENGTH) return refuse('password too short');
+  const passwords = Passwords({crypto: {scryptSync, randomBytes, timingSafeEqual}});
+  const refused = passwords.validate(password);
+  if (refused !== undefined) return refuse(refused);
 
   const database = Database({path: DATABASE_PATH});
 
@@ -187,7 +184,7 @@ const createAdmin = (args) => {
   }
 
   const id = randomUUID();
-  const hash = Passwords({crypto: {scryptSync, randomBytes, timingSafeEqual}}).hash(password);
+  const hash = passwords.hash(password);
   const now = clock();
 
   database.prepare(`
