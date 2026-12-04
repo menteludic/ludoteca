@@ -41,7 +41,7 @@ const CATALOG = Object.freeze({
  *
  * @returns {{catalog: Readonly<Record<string, {status: number}>>,
  *   codes: () => string[], isKnown: (code: string) => boolean,
- *   statusOf: (code: string) => number | undefined}} Frozen module.
+ *   statusOf: (code: string) => number | null}} Frozen module.
  */
 const Problems = () => {
   /**
@@ -62,15 +62,15 @@ const Problems = () => {
     : false);
 
   /**
-   * Returns the status of a code, or `undefined` when it is not in the
-   * catalogue. The domain does not throw: an unknown code is a value the edge
-   * has to deal with, and it is the edge that turns it into a crash.
+   * Returns the status of a code, or `null` when it is not in the catalogue.
+   * The domain does not throw: an unknown code is a value the edge has to deal
+   * with, and it is the edge that turns it into a crash.
    *
    * @param {string} code Code of the catalogue.
-   * @returns {number | undefined} HTTP status, when the code exists.
+   * @returns {number | null} HTTP status, when the code exists.
    */
   const statusOf = (code) => {
-    if (!isKnown(code)) return undefined;
+    if (!isKnown(code)) return null;
     return /** @type {{status: number}} */ (CATALOG[code]).status;
   };
 

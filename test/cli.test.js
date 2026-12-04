@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 
 import {Database} from '../src/infra/sqlite/database.js';
 import {Passwords} from '../src/infra/auth/passwords.js';
+import {Utilities} from '../src/domain/utilities.js';
 import {randomBytes, scryptSync, timingSafeEqual} from 'node:crypto';
 
 const cli = 'src/cli.js';
@@ -121,8 +122,11 @@ test('create-admin leaves an account that can sign in as app admin', () => {
 
   const account = readAccount(database, 'ana@example.org');
   assert.deepEqual(account.roles, ['app_admin']);
-  const passwords = Passwords({crypto: {scryptSync, randomBytes, timingSafeEqual}});
-  assert.equal(passwords.verify('una frase larga de verdad', account.passwordHash ?? ''), true);
+  const passwords = Passwords({
+    crypto: {scryptSync, randomBytes, timingSafeEqual},
+    utilities: Utilities(),
+  });
+  assert.equal(passwords.matches('una frase larga de verdad', account.passwordHash ?? ''), true);
 });
 
 test('create-admin reads the password from stdin when it is not on the command line', () => {
@@ -134,8 +138,11 @@ test('create-admin reads the password from stdin when it is not on the command l
 
   assert.equal(result.status, 0);
   const account = readAccount(database, 'bea@example.org');
-  const passwords = Passwords({crypto: {scryptSync, randomBytes, timingSafeEqual}});
-  assert.equal(passwords.verify('otra frase larga', account.passwordHash ?? ''), true);
+  const passwords = Passwords({
+    crypto: {scryptSync, randomBytes, timingSafeEqual},
+    utilities: Utilities(),
+  });
+  assert.equal(passwords.matches('otra frase larga', account.passwordHash ?? ''), true);
 });
 
 test('create-admin refuses the same email twice', () => {
