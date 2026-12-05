@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import test from 'node:test';
 
+import {SessionRules} from '../../src/domain/session-rules.js';
 import {Utilities} from '../../src/domain/utilities.js';
 import {Sessions} from '../../src/infra/auth/sessions.js';
 import {Database} from '../../src/infra/sqlite/database.js';
@@ -47,10 +48,11 @@ const clockAt = (ms) => ({
 
 const crypto = {randomBytes, createHash};
 const utilities = Utilities();
+const rules = SessionRules({utilities});
 
 test('a session is started with a 256 bit token that only exists in the answer', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
 
   const started = sessions.start({
     userId, kind: 'web', at: 0, userAgent: 'Mozilla/5.0',
@@ -73,7 +75,7 @@ test('a session is started with a 256 bit token that only exists in the answer',
 
 test('a good token identifies its owner and a stranger token does not', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   const {token} = sessions.start({userId, kind: 'web', at: 0});
 
   const found = sessions.identify({token, at: HOUR});
@@ -87,7 +89,7 @@ test('a good token identifies its owner and a stranger token does not', () => {
 
 test('a revoked session stops working at once', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   const {token} = sessions.start({userId, kind: 'web', at: 0});
 
   assert.equal(sessions.revoke({token, at: HOUR}), true);
@@ -98,7 +100,7 @@ test('a revoked session stops working at once', () => {
 
 test('a web session lasts seven days and not one minute more', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   const {token} = sessions.start({userId, kind: 'web', at: 0});
 
   assert.notEqual(sessions.identify({token, at: 7 * DAY}), null);
@@ -108,7 +110,7 @@ test('a web session lasts seven days and not one minute more', () => {
 
 test('a counter session dies at twelve hours even with someone using it', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   const {token} = sessions.start({userId, kind: 'counter', at: 0});
 
   // Someone at the desk, a request every twenty-nine minutes.
@@ -124,7 +126,7 @@ test('a counter session dies at twelve hours even with someone using it', () => 
 
 test('a counter session dies after thirty minutes without activity', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   const {token} = sessions.start({userId, kind: 'counter', at: 0});
 
   assert.notEqual(sessions.identify({token, at: 20 * MINUTE}), null);
@@ -136,7 +138,7 @@ test('a counter session dies after thirty minutes without activity', () => {
 
 test('the same token cannot be used to open a second session', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
 
   const first = sessions.start({userId, kind: 'web', at: 0});
   const second = sessions.start({userId, kind: 'web', at: 0});
@@ -148,7 +150,7 @@ test('the same token cannot be used to open a second session', () => {
 
 test('every session of one account can be revoked together', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   const one = sessions.start({userId, kind: 'web', at: 0});
   const two = sessions.start({userId, kind: 'counter', at: 0});
 
@@ -160,7 +162,7 @@ test('every session of one account can be revoked together', () => {
 
 test('expired sessions are swept and counted', () => {
   const {database, userId, close} = fixture();
-  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities});
+  const sessions = Sessions({database, crypto, clock: clockAt(0), utilities, rules});
   sessions.start({userId, kind: 'web', at: 0});
   sessions.start({userId, kind: 'counter', at: 0});
 

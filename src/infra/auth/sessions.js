@@ -1,35 +1,19 @@
 /**
- * Sessions: opaque tokens, stored hashed, with the lifetimes of SEC-02 and RN-27.
+ * Sessions: opaque tokens, stored hashed, with the rules of SEC-02 and RN-27.
+ *
+ * This module owns the table and nothing else: it draws the token, stores its
+ * hash, reads the row and asks `SessionRules` whether that row is still usable.
+ * The lifetimes and the idle window live in the domain, where they are read once
+ * and proved with data; here there is only the I/O around them.
  *
  * The person holds the token; the database holds its SHA-256. Whoever reads the
  * database cannot use what it finds, and a stolen copy of the file is not a set
  * of open doors.
  *
- * Two kinds of session:
- *
- * - `web` lasts seven days from the moment it starts.
- * - `counter` is the tablet of the desk: it dies at twelve hours, or after
- *   thirty minutes without a single request. Every successful `identify` counts
- *   as activity and pushes that idle window forward.
- *
- * The instant always arrives as a parameter, so a test drives the clock and the
- * rule is read once, here.
+ * The instant always arrives as a parameter, so a test drives the clock.
  */
 
-/** Milliseconds in the units the rules speak in. */
-const MILLIS_PER_MINUTE = 60_000;
-const MINUTES_PER_HOUR = 60;
-const HOURS_PER_DAY = 24;
-const MILLIS_PER_HOUR = MINUTES_PER_HOUR * MILLIS_PER_MINUTE;
-const MILLIS_PER_DAY = HOURS_PER_DAY * MILLIS_PER_HOUR;
-
-/** Lifetimes of each kind (SEC-02, RN-27). */
-const WEB_LIFETIME_DAYS = 7;
-const COUNTER_LIFETIME_HOURS = 12;
-const COUNTER_IDLE_MINUTES = 30;
-
-/** The two kinds of session the application opens. */
-const KINDS = Object.freeze({WEB: 'web', COUNTER: 'counter'});
+import * as R from 'ramda';
 
 /** The statements, named once so the code reads as what it does. */
 const INSERT_SESSION = `
@@ -58,20 +42,25 @@ const SESSION_ID_BYTES = 16;
  */
 
 /**
- * @typedef {object} Database
- * @property {(sql: string) => Statement} prepare Compiles one statement.
- */
-
-/**
  * @typedef {object} SessionsConfig
- * @property {Database} database Open database.
+ * @property {{prepare: (sql: string) => Statement}} database Open database.
  * @property {{randomBytes: Function, createHash: Function}} crypto Hashing and
  *   randomness, injected.
  * @property {{toMs: (value: *) => number, toIso: (ms: number) => string}} clock
  *   Reads and writes instants.
- * @property {import('../../domain/utilities.js').UtilitiesShape} utilities Generic
- *   predicates.
+ * @property {import('../../domain/utilities.js').UtilitiesShape} utilities
+ *   Generic predicates.
+ * @property {import('../../domain/session-rules.js').SessionRulesShape} rules
+ *   The lifetimes and the idle window.
  */
+
+/**
+ * Reads how many rows a write touched.
+ *
+ * @param {*} result What the statement answered.
+ * @returns {number} Rows touched, or zero when it said nothing.
+ */
+const changesOf = R.propOr(0, 'changes');
 
 /**
  * Builds the sessions module.
@@ -89,11 +78,11 @@ const SESSION_ID_BYTES = 16;
  */
 const Sessions = (config) => {
   if (config === undefined || config.database === undefined || config.crypto === undefined
-    || config.clock === undefined || config.utilities === undefined) {
-    throw new Error('Sessions needs the database, the crypto primitives, the clock and the utilities');
+    || config.clock === undefined || config.utilities === undefined || config.rules === undefined) {
+    throw new Error('Sessions needs the database, the crypto, the clock, the utilities and the rules');
   }
 
-  const {database, crypto, clock, utilities} = config;
+  const {database, crypto, clock, utilities, rules} = config;
   const {randomBytes, createHash} = crypto;
 
   /**
@@ -105,28 +94,37 @@ const Sessions = (config) => {
   const hashOf = (token) => createHash('sha256').update(token).digest();
 
   /**
-   * Draws a fresh token.
+   * Tells whether a value can be a token at all.
    *
-   * @returns {string} 256 bits in base64url.
+   * @param {*} token Token candidate.
+   * @returns {boolean} True when it is text worth hashing.
    */
-  const newToken = () => randomBytes(TOKEN_BYTES).toString('base64url');
+  const isToken = (token) => utilities.isString(token) && token !== '';
 
   /**
-   * Draws a fresh identifier for the row.
+   * Reads the row behind a token, with its instants already in milliseconds.
    *
-   * @returns {string} 128 bits in base64url.
+   * @param {string} token Token the person holds.
+   * @returns {{id: string, userId: string, kind: string, expiresAt: number,
+   *   lastSeenAt: number | null, revokedAt: number | null} | null} The row, or
+   *   `null` when no session carries that token.
    */
-  const newSessionId = () => randomBytes(SESSION_ID_BYTES).toString('base64url');
+  const rowOf = (token) => {
+    const stored = /** @type {{id: string, user_id: string, kind: string, expires_at: string,
+      last_seen_at: string | null, revoked_at: string | null} | undefined} */
+      (database.prepare(SELECT_SESSION_BY_TOKEN).get(hashOf(token)));
 
-  /**
-   * Tells how long a session of one kind lives, from its start.
-   *
-   * @param {string} kind `web` or `counter`.
-   * @returns {number} Milliseconds.
-   */
-  const lifetimeOf = (kind) => (kind === KINDS.COUNTER
-    ? COUNTER_LIFETIME_HOURS * MILLIS_PER_HOUR
-    : WEB_LIFETIME_DAYS * MILLIS_PER_DAY);
+    if (stored === undefined) return null;
+
+    return {
+      id: stored.id,
+      userId: stored.user_id,
+      kind: stored.kind,
+      expiresAt: clock.toMs(stored.expires_at),
+      lastSeenAt: stored.last_seen_at === null ? null : clock.toMs(stored.last_seen_at),
+      revokedAt: stored.revoked_at === null ? null : clock.toMs(stored.revoked_at),
+    };
+  };
 
   /**
    * Opens a session for one account.
@@ -134,17 +132,20 @@ const Sessions = (config) => {
    * @param {{userId: string, kind: string, at: number, userAgent?: string | null}} input
    *   Owner, kind, the instant and the user agent to record.
    * @returns {{token: string, sessionId: string, expiresAt: string}} What the
-   *   caller has to hand to the person. The token never comes back from here.
+   *   caller has to hand to the person.
    */
   const start = ({userId, kind, at, userAgent = null}) => {
-    const token = newToken();
-    const sessionId = newSessionId();
-    const expiresAt = clock.toIso(at + lifetimeOf(kind));
+    const expiresAt = rules.expiryOf({kind, at});
+    if (expiresAt === null) throw new Error(`unknown session kind: ${kind}`);
+
+    const token = randomBytes(TOKEN_BYTES).toString('base64url');
+    const sessionId = randomBytes(SESSION_ID_BYTES).toString('base64url');
+    const isoExpiresAt = clock.toIso(expiresAt);
 
     database.prepare(INSERT_SESSION).run(sessionId, hashOf(token), userId, clock.toIso(at),
-      expiresAt, kind, clock.toIso(at), userAgent);
+      isoExpiresAt, kind, clock.toIso(at), userAgent);
 
-    return {token, sessionId, expiresAt};
+    return {token, sessionId, expiresAt: isoExpiresAt};
   };
 
   /**
@@ -155,23 +156,14 @@ const Sessions = (config) => {
    *   owner, or `null` when the session is not there, was revoked or has died.
    */
   const identify = ({token, at}) => {
-    if (!utilities.isString(token) || token === '') return null;
+    if (!isToken(token)) return null;
 
-    /** @type {{id: string, user_id: string, kind: string, expires_at: string,
-      last_seen_at: string | null, revoked_at: string | null} | undefined} */
-    const row = database.prepare(SELECT_SESSION_BY_TOKEN).get(hashOf(token));
-
-    if (row === undefined || row.revoked_at !== null) return null;
-    if (at > clock.toMs(row.expires_at)) return null;
-
-    const idleSince = row.last_seen_at === null ? at : clock.toMs(row.last_seen_at);
-    if (row.kind === KINDS.COUNTER && at > idleSince + COUNTER_IDLE_MINUTES * MILLIS_PER_MINUTE) {
-      return null;
-    }
+    const row = rowOf(token);
+    if (row === null || !rules.isUsable({row, at})) return null;
 
     database.prepare(TOUCH_SESSION).run(clock.toIso(at), row.id);
 
-    return {sessionId: row.id, userId: row.user_id, kind: row.kind};
+    return {sessionId: row.id, userId: row.userId, kind: row.kind};
   };
 
   /**
@@ -180,14 +172,8 @@ const Sessions = (config) => {
    * @param {{token: string, at: number}} input Token and the instant.
    * @returns {boolean} True when there was a session to close.
    */
-  const revoke = ({token, at}) => {
-    if (!utilities.isString(token) || token === '') return false;
-
-    const result = /** @type {{changes: number}} */ (
-      database.prepare(REVOKE_SESSION).run(clock.toIso(at), hashOf(token)));
-
-    return result.changes > 0;
-  };
+  const revoke = ({token, at}) => isToken(token)
+    && changesOf(database.prepare(REVOKE_SESSION).run(clock.toIso(at), hashOf(token))) > 0;
 
   /**
    * Closes every session of one account, which is what a password change does.
@@ -195,12 +181,9 @@ const Sessions = (config) => {
    * @param {{userId: string, at: number}} input Owner and the instant.
    * @returns {number} How many sessions were closed.
    */
-  const revokeAllFor = ({userId, at}) => {
-    const result = /** @type {{changes: number}} */ (
-      database.prepare(REVOKE_ALL_FOR_USER).run(clock.toIso(at), userId));
-
-    return result.changes;
-  };
+  const revokeAllFor = ({userId, at}) => changesOf(
+    database.prepare(REVOKE_ALL_FOR_USER).run(clock.toIso(at), userId),
+  );
 
   /**
    * Deletes the rows that cannot be used any more.
@@ -208,15 +191,10 @@ const Sessions = (config) => {
    * @param {{at: number}} input The instant.
    * @returns {number} How many rows went away.
    */
-  const purgeExpired = ({at}) => {
-    const result = /** @type {{changes: number}} */ (
-      database.prepare(DELETE_EXPIRED).run(clock.toIso(at)));
-
-    return result.changes;
-  };
+  const purgeExpired = ({at}) => changesOf(database.prepare(DELETE_EXPIRED).run(clock.toIso(at)));
 
   return Object.freeze({
-    start, identify, revoke, revokeAllFor, purgeExpired, kinds: KINDS,
+    start, identify, revoke, revokeAllFor, purgeExpired, kinds: rules.kinds,
   });
 };
 
