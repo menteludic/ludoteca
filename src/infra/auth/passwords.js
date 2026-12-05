@@ -86,12 +86,24 @@ const Passwords = (config) => {
    * @param {string[]} fields Fields of a stored value.
    * @returns {boolean} True when the shape is right, whatever the factors are.
    */
+  /**
+   * Builds the question "is the field at that position a work factor?".
+   *
+   * @param {string[]} fields Fields of a stored value.
+   * @returns {(index: number) => boolean} Predicate.
+   */
+  const isWorkFactorAt = (fields) =>
+    (/** @type {number} */ index) => utilities.isPositiveWholeNumber(fields[index]);
+
+  /**
+   * Tells whether a list of fields has the shape of a stored value.
+   *
+   * @param {string[]} fields Fields of a stored value.
+   * @returns {boolean} True when the shape is right, whatever the factors are.
+   */
   const isWellFormed = (fields) => fields.length === STORED_FIELDS
     && fields[0] === 'scrypt'
-    && R.all(
-      (/** @type {number} */ index) => utilities.isPositiveWholeNumber(fields[index]),
-      WORK_FACTOR_FIELDS,
-    );
+    && R.all(isWorkFactorAt(fields), WORK_FACTOR_FIELDS);
 
   /**
    * Tells whether a value read from the database has the shape of a stored
