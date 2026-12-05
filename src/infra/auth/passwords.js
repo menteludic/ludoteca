@@ -40,8 +40,8 @@ const SALT_FIELD = 4;
 const HASH_FIELD = 5;
 /** Positions of the three work factors, in the order they are read. */
 const WORK_FACTOR_FIELDS = [N_FIELD, R_FIELD, P_FIELD];
-/** Minimum length of a password (SEC-01); a short one is refused before hashing. */
-const MIN_PASSWORD_LENGTH = 12;
+/** Minimum length of a password (RF-101: ten characters); checked before hashing. */
+const MIN_PASSWORD_LENGTH = 10;
 /** Reason handed back when the policy is not met. Stable, not a sentence. */
 const TOO_SHORT = 'password too short';
 
