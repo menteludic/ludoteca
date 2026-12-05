@@ -188,7 +188,7 @@ const Dni = () => {
     const body = bodyOf(identifier);
     const shape = shapeOf(body);
 
-    return shape === null ? null : Number(`${shape.as ?? ''}${digitsOf(shape, body)}`);
+    return shape === null ? null : Number(`${shape.as}${digitsOf(shape, body)}`);
   };
 
   /**
@@ -208,12 +208,6 @@ const Dni = () => {
   const isWellFormed = (identifier) =>
     identifier !== null && identifier.length === IDENTIFIER_LENGTH;
 
-  /**
-   * Tells whether an identifier carries the letter its own number asks for.
-   *
-   * @param {string} identifier Normalised identifier.
-   * @returns {boolean} True when the letter is right.
-   */
   /**
    * Tells whether an identifier carries the letter its own number asks for.
    *
@@ -247,12 +241,6 @@ const Dni = () => {
    */
   const isReadable = (identifier) => identifier !== null && identifier.length >= IDENTIFIER_LENGTH;
 
-  /**
-   * Keeps the last four characters and hides the rest.
-   *
-   * @param {string} identifier Normalised identifier.
-   * @returns {string} `***123X`.
-   */
   /**
    * Keeps the last four characters and hides the rest.
    *
