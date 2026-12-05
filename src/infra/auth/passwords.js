@@ -53,16 +53,10 @@ const TOO_SHORT = 'password too short';
  */
 
 /**
- * @typedef {object} Utilities
- * @property {(value: *) => boolean} isString
- * @property {(minLength: number) => (text: *) => boolean} hasLengthAtLeast
- * @property {(text: *) => boolean} isPositiveWholeNumber
- */
-
-/**
  * Builds the password module.
  *
- * @param {{crypto: CryptoPrimitives, utilities: Utilities}} config Crypto
+ * @param {{crypto: CryptoPrimitives,
+ *   utilities: import('../../domain/utilities.js').UtilitiesShape}} config Crypto
  *   primitives and the generic predicates, both injected so tests can pin them
  *   and the core keeps no ambient state.
  * @returns {{hash: (password: string) => string,

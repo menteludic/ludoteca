@@ -168,6 +168,16 @@ const MIGRATIONS = [
       );
     `,
   },
+  {
+    id: 2,
+    name: 'sessions_kind',
+    sql: `
+      ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'web'
+        CHECK (kind IN ('web','counter'));
+      ALTER TABLE sessions ADD COLUMN last_seen_at TEXT;
+      CREATE INDEX sessions_expiry ON sessions(expires_at);
+    `,
+  },
 ];
 
 /**

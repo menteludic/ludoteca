@@ -54,7 +54,7 @@ test('migrate applies the schema and health confirms it', () => {
 
   const migrated = runCli(['migrate'], database);
   assert.equal(migrated.status, 0);
-  assert.equal(JSON.parse(migrated.stdout).schema, 1);
+  assert.equal(JSON.parse(migrated.stdout).schema, 2);
 
   const health = runCli(['health'], database);
   assert.equal(health.status, 0);

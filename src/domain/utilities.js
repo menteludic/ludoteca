@@ -9,6 +9,13 @@
  */
 
 /**
+ * @typedef {object} UtilitiesShape
+ * @property {(value: *) => boolean} isString
+ * @property {(minLength: number) => (text: *) => boolean} hasLengthAtLeast
+ * @property {(text: *) => boolean} isPositiveWholeNumber
+ */
+
+/**
  * Builds the module. It has nothing to configure: they are pure questions.
  *
  * @returns {{isString: (value: *) => boolean,

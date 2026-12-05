@@ -37,7 +37,10 @@ const seed = (database) => {
 test('the whole schema goes in and leaves the version recorded', () => {
   const {database, migrations} = migrated();
 
-  assert.equal(migrations.version(), 1);
+  /** Last migration of the project: the version `/health` publishes. */
+  const CURRENT_SCHEMA = 2;
+
+  assert.equal(migrations.version(), CURRENT_SCHEMA);
   const tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
     .map((/** @type {{name: string}} */ row) => row.name);
   for (const table of ['users', 'sessions', 'events', 'games', 'loans', 'audit_log', 'settings']) {
