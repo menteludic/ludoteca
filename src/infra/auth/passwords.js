@@ -40,8 +40,8 @@ const SALT_FIELD = 4;
 const HASH_FIELD = 5;
 /** Positions of the three work factors, in the order they are read. */
 const WORK_FACTOR_FIELDS = [N_FIELD, R_FIELD, P_FIELD];
-/** Minimum length of a password (SEC-01); a short one is refused before hashing. */
-const MIN_PASSWORD_LENGTH = 12;
+/** Minimum length of a password (RF-101: ten characters); checked before hashing. */
+const MIN_PASSWORD_LENGTH = 10;
 /** Reason handed back when the policy is not met. Stable, not a sentence. */
 const TOO_SHORT = 'password too short';
 
@@ -86,12 +86,24 @@ const Passwords = (config) => {
    * @param {string[]} fields Fields of a stored value.
    * @returns {boolean} True when the shape is right, whatever the factors are.
    */
+  /**
+   * Builds the question "is the field at that position a work factor?".
+   *
+   * @param {string[]} fields Fields of a stored value.
+   * @returns {(index: number) => boolean} Predicate.
+   */
+  const isWorkFactorAt = (fields) =>
+    (/** @type {number} */ index) => utilities.isPositiveWholeNumber(fields[index]);
+
+  /**
+   * Tells whether a list of fields has the shape of a stored value.
+   *
+   * @param {string[]} fields Fields of a stored value.
+   * @returns {boolean} True when the shape is right, whatever the factors are.
+   */
   const isWellFormed = (fields) => fields.length === STORED_FIELDS
     && fields[0] === 'scrypt'
-    && R.all(
-      (/** @type {number} */ index) => utilities.isPositiveWholeNumber(fields[index]),
-      WORK_FACTOR_FIELDS,
-    );
+    && R.all(isWorkFactorAt(fields), WORK_FACTOR_FIELDS);
 
   /**
    * Tells whether a value read from the database has the shape of a stored

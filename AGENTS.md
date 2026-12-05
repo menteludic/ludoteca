@@ -68,6 +68,7 @@ Un caso de uso recibe las dependencias primero y los datos después: `createLoan
 
 - **La función devuelve lo que su nombre dice.** Si devuelve un booleano, empieza por `is`, `has` o `needs` (`isAcceptable`, `hasLengthAtLeast`, `needsRehash`). Si devuelve un motivo, el nombre lo anuncia (`validateLength` devuelve el motivo o `null`). `verify` no dice si contesta sí o no; `matches` sí.
 - **Nunca `undefined` como valor de retorno.** O un valor, o `null`. `undefined` queda para lo que el lenguaje produce al leer algo que no existe.
+- **Ninguna pregunta sin nombre.** Dentro de un combinador (`R.allPass`, `R.all`, `R.anyPass`, `R.cond`) no se escribe una flecha anónima: se nombra la pregunta (`hasTheLengthOf(shape)`, `isWorkFactorAt(fields)`) y, si necesita datos del padre, se construye con una fábrica de predicado. El código se lee por los nombres, no por las expresiones.
 - **Predicados pequeños, combinados con Ramda.** `R.both`, `R.all`, `R.either`, `R.ifElse`, `R.cond` y `R.complement` componen la regla; `R.compose` es para transformaciones, no para combinar booleanos. Una comparación suelta se queda nativa, sin envolverla por envolverla.
 - **El curry es una firma.** `hasLengthAtLeast(12)` devuelve el predicado y el número queda al lado de su nombre; no se pasan dos argumentos donde cabe uno.
 - **Lo genérico va a `src/domain/utilities.js`**: preguntas que no saben nada de juegos (`isString`, `hasLengthAtLeast`, `isPositiveWholeNumber`). Entra cuando un segundo módulo lo necesita; cuando la lista crezca, se parte por cometido (`Strings`, `Numbers`) sin tocar a quien la usa.
@@ -76,7 +77,11 @@ Un caso de uso recibe las dependencias primero y los datos después: `createLoan
 
 `ramda` está disponible en todo `src/`, incluido `domain`: son funciones puras, sin I/O ni framework, así que no acoplan el núcleo.
 
-Se usa **cuando aporta algo que el lenguaje no da en una línea**: `curry` y `curryN` para funciones parciales, `pipe`/`compose` para composiciones de tres pasos o más, `cond` en lugar de cadenas de `if`, `groupBy`/`sortWith` para colecciones con criterio. No se usa para reescribir una comparación, un `??` o un `map` sobre tres elementos: ahí la versión nativa se lee mejor y no obliga a nadie a conocer la librería. Hoy el único uso real es el currying de `unwrapOr` en `Result`.
+**Por defecto el código es composición, y esto no se negocia módulo a módulo.** Un fichero que sale con cadenas de `if (…) return …; return …;` es un fichero que se escribe otra vez como funciones pequeñas con nombre y una tabla: `R.cond` para las puertas, `R.allPass` para las condiciones que se suman, `R.pipe` para los pasos, `R.when`/`R.ifElse`/`R.always` para el valor que falta. La forma imperativa es la excepción, y se justifica en el propio fichero.
+
+Lo único que queda fuera: reescribir una comparación suelta o un `map` de tres elementos, donde la versión nativa se lee igual y no obliga a nadie a conocer la librería.
+
+Nota de tipos: `@types/ramda` ensucia el retorno de `R.pipe` (`unknown`). El patrón que compila es una constante con `@type` en su bloque JSDoc, o una función declarada que envuelve la composición. El `if` de dentro de un `R.cond` no cuenta como rama.
 
 ## Prohibiciones
 

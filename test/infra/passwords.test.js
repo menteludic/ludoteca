@@ -71,6 +71,8 @@ test('the stored value carries exactly 32 salt bytes and 64 key bytes', () => {
 });
 
 test('a password shorter than the policy is refused before hashing', () => {
+  assert.equal(passwords.validateLength('123456789'), 'password too short');
+  assert.equal(passwords.validateLength('1234567890'), null);
   assert.equal(passwords.validateLength('corta'), 'password too short');
   assert.equal(passwords.validateLength(''), 'password too short');
   assert.equal(passwords.validateLength(/** @type {any} */ (undefined)), 'password too short');
