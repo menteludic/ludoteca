@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {Utilities} from '../../src/domain/utilities.js';
 
-const {isString, hasLengthAtLeast, isPositiveWholeNumber} = Utilities();
+const {isString, hasLengthAtLeast, isPositiveWholeNumber, isEmail} = Utilities();
 
 test('isString answers true only for text', () => {
   assert.equal(isString('hola'), true);
@@ -52,4 +52,15 @@ test('the module cannot be swapped from outside', () => {
   }, TypeError);
   assert.equal(utilities.isString(1), false);
   assert.equal(Object.isFrozen(utilities), true);
+});
+
+test('isEmail asks for the shape of an address, nothing more', () => {
+  assert.equal(isEmail('ana@example.org'), true);
+  assert.equal(isEmail('ana.perez+lista@sub.example.co.uk'), true);
+  assert.equal(isEmail('ana@example'), false);
+  assert.equal(isEmail('ana example@org'), false);
+  assert.equal(isEmail('@example.org'), false);
+  assert.equal(isEmail('ana@'), false);
+  assert.equal(isEmail(''), false);
+  assert.equal(isEmail(null), false);
 });

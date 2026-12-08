@@ -13,6 +13,7 @@
  * @property {(value: *) => boolean} isString
  * @property {(minLength: number) => (text: *) => boolean} hasLengthAtLeast
  * @property {(text: *) => boolean} isPositiveWholeNumber
+ * @property {(value: *) => boolean} isEmail
  */
 
 /**
@@ -20,8 +21,12 @@
  *
  * @returns {{isString: (value: *) => boolean,
  *   hasLengthAtLeast: (minLength: number) => (text: *) => boolean,
- *   isPositiveWholeNumber: (text: *) => boolean}} Frozen module.
+ *   isPositiveWholeNumber: (text: *) => boolean,
+ *   isEmail: (value: *) => boolean}} Frozen module.
  */
+/** Something that looks like an address: characters, an at, a domain with a dot. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const Utilities = () => {
   /**
    * Tells whether a value is text.
@@ -55,7 +60,18 @@ const Utilities = () => {
     return Number.isInteger(value) && value > 0;
   };
 
-  return Object.freeze({isString, hasLengthAtLeast, isPositiveWholeNumber});
+  /**
+   * Tells whether a value looks like an email address.
+   *
+   * It is a shape check, not a promise that the address exists: the only proof
+   * of that is a letter arriving in it.
+   *
+   * @param {*} value Anything.
+   * @returns {boolean} True when it has the shape of an address.
+   */
+  const isEmail = (value) => isString(value) && EMAIL.test(value);
+
+  return Object.freeze({isString, hasLengthAtLeast, isPositiveWholeNumber, isEmail});
 };
 
 export {Utilities};
