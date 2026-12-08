@@ -43,7 +43,7 @@ const SESSION_ID_BYTES = 16;
 
 /**
  * @typedef {object} SessionsConfig
- * @property {{prepare: (sql: string) => Statement}} database Open database.
+ * @property {import('../sqlite/database.js').DatabaseShape} database Open database.
  * @property {{randomBytes: Function, createHash: Function}} crypto Hashing and
  *   randomness, injected.
  * @property {{toMs: (value: *) => number, toIso: (ms: number) => string}} clock
@@ -74,7 +74,7 @@ const changesOf = R.propOr(0, 'changes');
  *   revoke: (input: {token: string, at: number}) => boolean,
  *   revokeAllFor: (input: {userId: string, at: number}) => number,
  *   purgeExpired: (input: {at: number}) => number,
- *   kinds: Readonly<Record<string, string>>}} Frozen module.
+ *   kinds: Readonly<{WEB: string, COUNTER: string}>}} Frozen module.
  */
 const Sessions = (config) => {
   if (config === undefined || config.database === undefined || config.crypto === undefined
@@ -197,5 +197,18 @@ const Sessions = (config) => {
     start, identify, revoke, revokeAllFor, purgeExpired, kinds: rules.kinds,
   });
 };
+
+/**
+ * @typedef {object} SessionsShape
+ * @property {(input: {userId: string, kind: string, at: number,
+ *   userAgent?: string | null}) => {token: string, sessionId: string,
+ *   expiresAt: string}} start
+ * @property {(input: {token: string, at: number})
+ *   => {sessionId: string, userId: string, kind: string} | null} identify
+ * @property {(input: {token: string, at: number}) => boolean} revoke
+ * @property {(input: {userId: string, at: number}) => number} revokeAllFor
+ * @property {(input: {at: number}) => number} purgeExpired
+ * @property {Readonly<{WEB: string, COUNTER: string}>} kinds
+ */
 
 export {Sessions};

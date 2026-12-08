@@ -16,6 +16,9 @@ services:
     env_file: .env
     environment:
       APP_VERSION: ${TAG}
+      # 32 bytes in hexadecimal. Without it the application refuses to start:
+      # an identifier in clear is worse than a service that does not come up.
+      DNI_KEY: ${DNI_KEY:?define DNI_KEY en .env, 64 caracteres hexadecimales}
     volumes:
       - ./data:/data
     networks:

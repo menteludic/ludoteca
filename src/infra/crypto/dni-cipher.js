@@ -80,4 +80,10 @@ const DniCipher = (config) => {
   return Object.freeze({encrypt, decrypt});
 };
 
+/**
+ * @typedef {object} DniCipherShape
+ * @property {(identifier: string) => Buffer} encrypt
+ * @property {(stored: Buffer | *) => string | null} decrypt
+ */
+
 export {DniCipher};

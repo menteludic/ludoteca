@@ -91,8 +91,15 @@ export default [
     rules: {
       // Ramda is allowed: it is a set of pure functions with no I/O, so it does
       // not couple the domain to a framework. Everything else stays out.
+      // `*` with a negation does not work in this rule: the wildcard matches
+      // first and the `!` never applies. The forbidden groups are listed by
+      // name — the runtime the domain must not touch and the libraries that
+      // would couple it to a framework.
       'no-restricted-imports': ['error', {
-        patterns: [{group: ['*', '!ramda'], message: 'domain imports only relative modules and ramda.'}],
+        patterns: [{
+          group: ['node:*', 'hono', 'hono/*', 'zod', '@*/*', '!ramda'],
+          message: 'domain imports only relative modules and ramda.',
+        }],
       }],
     },
   },

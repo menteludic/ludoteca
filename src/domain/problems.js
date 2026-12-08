@@ -31,6 +31,10 @@ const CATALOG = Object.freeze({
   GAME_ON_LOAN: Object.freeze({status: 409}),
   FORBIDDEN: Object.freeze({status: 403}),
   IMPORT_BLOCKED: Object.freeze({status: 409}),
+  EMAIL_TAKEN: Object.freeze({status: 409}),
+  INVALID_CREDENTIALS: Object.freeze({status: 401}),
+  UNAUTHENTICATED: Object.freeze({status: 401}),
+  VALIDATION: Object.freeze({status: 400}),
   NOT_FOUND: Object.freeze({status: 404}),
   INTERNAL: Object.freeze({status: 500}),
 });
@@ -76,5 +80,12 @@ const Problems = () => {
 
   return Object.freeze({catalog: CATALOG, codes, isKnown, statusOf});
 };
+
+/**
+ * @typedef {object} ProblemsShape
+ * @property {(code: string) => number | null} statusOf
+ * @property {(code: string) => boolean} isKnown
+ * @property {() => string[]} codes
+ */
 
 export {Problems};

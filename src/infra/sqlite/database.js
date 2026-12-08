@@ -12,8 +12,7 @@ import {DatabaseSync} from 'node:sqlite';
  *
  * @param {object} config Module configuration.
  * @param {string} config.path File path (`:memory:` in tests).
- * @returns {{exec: Function, prepare: Function, isHealthy: Function,
- *   backup: Function, close: Function}} Database operations.
+ * @returns {DatabaseShape} Database operations.
  */
 const Database = ({path}) => {
   const handle = new DatabaseSync(path);
@@ -75,5 +74,21 @@ const Database = ({path}) => {
 
   return Object.freeze({exec, prepare, isHealthy, backup, close});
 };
+
+/**
+ * @typedef {object} Statement
+ * @property {(...params: *) => *} get First row, or `undefined`.
+ * @property {(...params: *) => *[]} all Every row.
+ * @property {(...params: *) => {changes: number | bigint}} run Writes and counts rows.
+ */
+
+/**
+ * @typedef {object} DatabaseShape
+ * @property {(sql: string) => Statement} prepare Compiles one statement.
+ * @property {(sql: string) => void} exec Runs one statement.
+ * @property {() => boolean} isHealthy Answers a trivial query.
+ * @property {(target: string) => void} backup Copies the file.
+ * @property {() => void} close Closes the handle.
+ */
 
 export {Database};

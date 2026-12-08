@@ -60,6 +60,10 @@ components:
         - GAME_ON_LOAN
         - FORBIDDEN
         - IMPORT_BLOCKED
+        - EMAIL_TAKEN
+        - INVALID_CREDENTIALS
+        - UNAUTHENTICATED
+        - VALIDATION
         - NOT_FOUND
         - INTERNAL
     Health:

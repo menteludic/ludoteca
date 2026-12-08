@@ -490,3 +490,22 @@ printf '%s\n' 'una contraseña larga de verdad' | \
 - Responde `{"command":"create-admin","email":"...","roles":["app_admin"]}`.
 - El mismo correo dos veces se rechaza con `email already taken` y código de salida 2.
 - La contraseña se guarda con scrypt (`N=2^17, r=8, p=1`, sal de 32 bytes), nunca en claro ni con un hash rápido.
+
+## 10. Variables del `.env` de cada entorno
+
+| Variable | Obligatoria | Qué es |
+|---|---|---|
+| `ENV_NAME` | Sí | `prod` o `stg`; nombra el contenedor y el proyecto de compose. |
+| `TAG` | Sí | Etiqueta de la imagen. La mueve el wrapper en cada despliegue. |
+| `DNI_KEY` | Sí | 32 bytes en hexadecimal (64 caracteres). Cifra el DNI en la base de datos. Sin ella la aplicación **no arranca**, a propósito. |
+| `BASE_URL` | Sí | URL pública del entorno, para los enlaces que salen en correos. |
+| `COOKIE_SECURE` | No | `false` solo para un servidor de pruebas en http. Cualquier otro valor deja la cookie en `Secure`. |
+
+Para generar la clave una vez:
+
+```sh
+openssl rand -hex 32
+```
+
+Y una advertencia que cuesta cara: **la clave no se cambia después**. Las filas guardadas se escriben con ella; si se cambia, los DNI dejan de poder leerse. Si alguna vez hay que rotarla, es un trabajo aparte, con migración de los datos existentes.
+
