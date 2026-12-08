@@ -247,4 +247,12 @@ const Passwords = (config) => {
   return Object.freeze({hash, matches, validateLength, needsRehash});
 };
 
+/**
+ * @typedef {object} PasswordsShape
+ * @property {(password: string) => string} hash Hash with a fresh salt.
+ * @property {(password: string, stored: string) => boolean} matches Constant time.
+ * @property {(password: string) => string | null} validateLength Policy reason.
+ * @property {(stored: string) => boolean} needsRehash Older work factors.
+ */
+
 export {Passwords};
