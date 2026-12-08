@@ -6,26 +6,17 @@
  * written together, and only the owner or an application administrator reads it
  * whole. The rest of the world reads `***678Z`.
  *
- * The two questions of the document are a table here: `mayReadWhole` is the
- * owner, or an application administrator.
+ * Every step has a name and its own line. The three questions of the document
+ * read as themselves: is the identifier one, may the viewer read it whole, did
+ * the write find an account.
  */
 
 import * as R from 'ramda';
 
-/**
- * Says which dependencies did not arrive. An empty object would answer nothing:
- * the names come from this list, which is the contract of the factory.
- *
- * @param {Record<string, *>} deps What the caller handed in.
- * @returns {string[]} The names that are missing.
- */
-const missingIn = (deps) => R.filter((needed) => deps[needed] === undefined, [
-  'users',
-  'dni',
-  'cipher',
-  'result',
-  'clock',
-]);
+import {requireAll} from '../domain/dependencies.js';
+
+/** The dependencies every case of use needs. */
+const NEEDED = ['users', 'dni', 'cipher', 'result', 'clock'];
 
 /** Role that reads every profile whole (RN-19). */
 const APP_ADMIN = 'app_admin';
@@ -58,10 +49,7 @@ const APP_ADMIN = 'app_admin';
  * @returns {ProfileShape} Frozen module.
  */
 const Profile = (config) => {
-  const {users, dni, cipher, result, clock} = config ?? {};
-
-  const missing = missingIn(config ?? {});
-  if (missing.length > 0) throw new Error(`Profile needs ${missing.join(', ')}`);
+  const {users, dni, cipher, result, clock} = requireAll('Profile', NEEDED, config ?? {});
 
   /**
    * Builds a successful outcome.
@@ -76,6 +64,14 @@ const Profile = (config) => {
    * @type {(code: string, params?: object) => Outcome}
    */
   const fail = (code, params) => result.fail(code, params);
+
+  /**
+   * Tells whether the identifier as typed has a valid letter.
+   *
+   * @param {ProfileInput} input The form.
+   * @returns {boolean} True when it is not an identifier.
+   */
+  const isNotIdentifier = (input) => !dni.isValid(input.dni);
 
   /**
    * Encrypts the identifier and keeps its mask beside it.
@@ -99,11 +95,6 @@ const Profile = (config) => {
   };
 
   /**
-   * Saves the identifier of an account.
-   *
-   * @type {(input: ProfileInput) => Outcome}
-   */
-  /**
    * Tells whether the identifier was written.
    *
    * @param {{masked: string, updated: boolean}} saved What the write produced.
@@ -111,19 +102,41 @@ const Profile = (config) => {
    */
   const wasSaved = (saved) => saved.updated;
 
+  /**
+   * Answers the mask of a write that found its account.
+   *
+   * @param {{masked: string, updated: boolean}} saved What the write produced.
+   * @returns {Outcome} The mask.
+   */
+  const answerMask = (saved) => ok({masked: saved.masked});
+
+  /**
+   * Answers the refusal of a write with no account behind it.
+   *
+   * @returns {Outcome} The refusal.
+   */
+  const accountNotFound = () => fail('NOT_FOUND');
+
+  /**
+   * Saves the identifier of an account.
+   *
+   * @param {ProfileInput} input Account and identifier as typed.
+   * @returns {Outcome} The mask, or the refusal.
+   */
+  const storeIdentifier = (input) => {
+    const saved = saveIdentifier(input);
+
+    return wasSaved(saved) ? answerMask(saved) : accountNotFound();
+  };
+
+  /**
+   * Saves the identifier of an account.
+   *
+   * @type {(input: ProfileInput) => Outcome}
+   */
   const updateProfile = R.cond([
-    [
-      (/** @type {ProfileInput} */ input) => !dni.isValid(input.dni),
-      R.always(fail('VALIDATION', {field: 'dni'})),
-    ],
-    [
-      R.T,
-      (/** @type {ProfileInput} */ input) => R.ifElse(
-        wasSaved,
-        (saved) => ok({masked: saved.masked}),
-        R.always(fail('NOT_FOUND')),
-      )(saveIdentifier(input)),
-    ],
+    [isNotIdentifier, R.always(fail('VALIDATION', {field: 'dni'}))],
+    [R.T, storeIdentifier],
   ]);
 
   /**
@@ -144,8 +157,32 @@ const Profile = (config) => {
     && input.viewerId !== undefined
     && users.rolesOf(input.viewerId).includes(APP_ADMIN);
 
-  /** Tells whether the person looking may read the identifier whole (RN-19). */
+  /**
+   * Tells whether the person looking may read the identifier whole (RN-19).
+   *
+   * @param {ProfileInput} input Whose profile, and who is asking.
+   * @returns {boolean} True when they may.
+   */
   const mayReadWhole = R.either(isOwner, isAppAdmin);
+
+  /**
+   * Tells whether the identifier of the account has to stay masked.
+   *
+   * @param {ProfileInput} input Whose profile, and who is asking.
+   * @param {Account} account The account being read.
+   * @returns {boolean} True when the viewer sees the mask and nothing else.
+   */
+  const mustHideIdentifier = (input, account) => !mayReadWhole(input)
+    || account.dniEncrypted === null;
+
+  /**
+   * Reads the identifier of an account whole.
+   *
+   * @param {Account} account The account being read.
+   * @returns {string | null} The identifier, or its mask when decryption leaves nothing.
+   */
+  const wholeIdentifierOf = (account) => cipher.decrypt(account.dniEncrypted)
+    ?? account.dniMasked;
 
   /**
    * Reads the identifier the viewer is allowed to see.
@@ -154,10 +191,9 @@ const Profile = (config) => {
    * @param {Account} account The account being read.
    * @returns {string | null} The identifier whole, its mask, or `null`.
    */
-  const identifierOf = (input, account) => R.cond([
-    [() => !mayReadWhole(input) || account.dniEncrypted === null, R.always(account.dniMasked)],
-    [R.T, () => cipher.decrypt(account.dniEncrypted) ?? account.dniMasked],
-  ])();
+  const identifierOf = (input, account) => (mustHideIdentifier(input, account)
+    ? account.dniMasked
+    : wholeIdentifierOf(account));
 
   /**
    * Builds the shape the interface reads of one account.

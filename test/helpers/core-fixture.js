@@ -8,7 +8,9 @@ import {mkdtempSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 
+import {AccountForm} from '../../src/domain/account-form.js';
 import {Auth} from '../../src/app/auth.js';
+import {WebSession} from '../../src/app/web-session.js';
 import {Profile} from '../../src/app/profile.js';
 import {Dni} from '../../src/domain/dni.js';
 import {Result} from '../../src/domain/result.js';
@@ -48,10 +50,13 @@ export const coreFixture = () => {
   const dni = Dni();
   const cipher = DniCipher({crypto: {createCipheriv, createDecipheriv, randomBytes}, key: KEY});
 
+  const sessions = Sessions({database, crypto: {randomBytes, createHash}, clock, utilities, rules});
   const auth = Auth({
+    form: AccountForm({passwords, utilities}),
+    webSession: WebSession({sessions}),
     users,
     passwords,
-    sessions: Sessions({database, crypto: {randomBytes, createHash}, clock, utilities, rules}),
+    sessions,
     result: Result(),
     clock,
     utilities,

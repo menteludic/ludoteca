@@ -8,7 +8,9 @@ import {readFileSync} from 'node:fs';
 
 import {serve} from '@hono/node-server';
 
+import {AccountForm} from '../domain/account-form.js';
 import {Auth} from '../app/auth.js';
+import {WebSession} from '../app/web-session.js';
 import {Profile} from '../app/profile.js';
 import {Health} from '../app/health.js';
 import {Dni} from '../domain/dni.js';
@@ -108,8 +110,10 @@ const sessions = Sessions({
   database, crypto: {randomBytes, createHash}, clock: time, utilities, rules,
 });
 const users = Users({database, newId: () => randomUUID()});
+const form = AccountForm({passwords, utilities});
+const webSession = WebSession({sessions});
 const auth = Auth({
-  users, passwords, sessions, result: Result(), clock: time, utilities,
+  form, webSession, users, passwords, sessions, result: Result(), clock: time, utilities,
 });
 const profile = Profile({users, dni, cipher, result: Result(), clock: time});
 

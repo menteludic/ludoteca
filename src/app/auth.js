@@ -1,51 +1,34 @@
 /**
- * Signing up, signing in, signing out and the profile (RF-101, RF-104, RF-106).
+ * Signing up, signing in, signing out (RF-101, RF-104).
  *
  * Every operation answers a `Result`: `{ok: true, value}` or
  * `{ok: false, error: {code, params}}`. The code is one of the catalogue, so the
  * person reads a sentence the interface owns and the test reads a stable name.
  *
- * The shapes are composed, not written in order: a table says which question
- * refuses the form, a table says whether the credentials are accepted, and each
- * step has a name. The two questions of the document read as themselves:
+ * Every step has a name and its own line: a question (`isRefused`), a refusal
+ * (`refusedForm`), a write (`rewriteFactors`). No arrow is written inside a call,
+ * so the tables below read as sentences.
  *
- * - `mayReadWhole`: the owner, or an application administrator (RN-19).
+ * Two questions of the document read as themselves:
+ *
  * - The unknown email pays for a hash too, so the time to say no says nothing.
+ * - A stored hash with older factors is rewritten on the next good sign in.
  *
- * The profile, with the identifier and its mask, lives in `profile.js`: one file,
- * one subject, and both under the line the project allows.
+ * The profile, with the identifier and its mask, lives in `profile.js`; the life
+ * of a web session, in `web-session.js`; the questions of the form, in
+ * `domain/account-form.js`, where the factory lives.
  */
 
 import * as R from 'ramda';
 
-/**
- * Says which dependencies did not arrive. An empty object would answer nothing:
- * the names come from this list, which is the contract of the factory.
- *
- * @param {Record<string, *>} deps What the caller handed in.
- * @returns {string[]} The names that are missing.
- */
-const missingIn = (deps) => R.filter((needed) => deps[needed] === undefined, [
-  'users',
-  'passwords',
-  'sessions',
-  'result',
-  'clock',
-  'utilities',
-]);
+import {requireAll} from '../domain/dependencies.js';
+
+/** The dependencies every case of use needs. */
+const NEEDED = ['form', 'webSession', 'users', 'passwords', 'sessions', 'result', 'clock',
+  'utilities'];
 
 /** What the decoy hash is made of. It never matches a typed password. */
 const DECOY_PASSWORD = 'no account behind this address';
-
-/** Seconds in the units the cookie age speaks in. */
-const SECONDS_PER_MINUTE = 60;
-const MINUTES_PER_HOUR = 60;
-const HOURS_PER_DAY = 24;
-const SECONDS_PER_HOUR = MINUTES_PER_HOUR * SECONDS_PER_MINUTE;
-const SECONDS_PER_DAY = HOURS_PER_DAY * SECONDS_PER_HOUR;
-/** A session opened from a browser lives the seven days of SEC-02. */
-const WEB_LIFETIME_DAYS = 7;
-const WEB_SESSION_SECONDS = WEB_LIFETIME_DAYS * SECONDS_PER_DAY;
 
 /** Row of an account, and what a sign up writes.
  *
@@ -53,18 +36,21 @@ const WEB_SESSION_SECONDS = WEB_LIFETIME_DAYS * SECONDS_PER_DAY;
  * @typedef {import('../infra/sqlite/users.js').NewAccount} NewAccount
  */
 
-/** Role that reads every profile whole (RN-19). */
 /**
  * @typedef {object} Input
  * @property {*} [email] Address as typed, whatever it is.
  * @property {*} [password] Password as typed, whatever it is.
  * @property {*} [firstName] Name as typed.
- * @property {number} at Instant of the operation.
  * @property {string} [token] Token of a session.
+ * @property {number} at Instant of the operation.
  */
 
 /**
  * @typedef {object} AuthConfig
+ * @property {import('../domain/account-form.js').AccountFormShape} form Questions of
+ *   the sign up form.
+ * @property {import('./web-session.js').WebSessionShape} webSession Life of a browser
+ *   session.
  * @property {import('../infra/sqlite/users.js').UsersShape} users Account repository.
  * @property {import('../infra/auth/passwords.js').PasswordsShape} passwords Password hash
  *   and policy.
@@ -82,15 +68,11 @@ const WEB_SESSION_SECONDS = WEB_LIFETIME_DAYS * SECONDS_PER_DAY;
  * @returns {AuthShape} Frozen module.
  */
 const Auth = (config) => {
-  const {users, passwords, sessions, result, clock, utilities} = config ?? {};
+  const {form, webSession, users, passwords, sessions, result, clock, utilities} = requireAll(
+    'Auth', NEEDED, config ?? {},
+  );
 
-  const missing = missingIn(config ?? {});
-  if (missing.length > 0) throw new Error(`Auth needs ${missing.join(', ')}`);
-
-  /**
-   * The hash an unknown email is compared against, so saying "no" costs the same
-   * as saying "the password is wrong". Drawn once, at construction.
-   */
+  /** The hash an unknown email is compared against. Drawn once, at construction. */
   const decoyHash = passwords.hash(DECOY_PASSWORD);
 
   /**
@@ -107,32 +89,49 @@ const Auth = (config) => {
    */
   const fail = (code, params) => result.fail(code, params);
 
-  const hasNoEmail = (/** @type {Input} */ input) => !utilities.isEmail(input.email);
-
-  const hasNoName = (/** @type {Input} */ input) => !utilities.isString(input.firstName)
-    || input.firstName.trim() === '';
-
-  const hasWeakPassword = (/** @type {Input} */ input) =>
-    passwords.validateLength(input.password) !== null;
+  /**
+   * Tells whether the form is refused by RF-101.
+   *
+   * @param {Input} input What the form sent.
+   * @returns {boolean} True when something is not right.
+   */
+  const isRefused = (input) => form.refuseOf(input) !== null;
 
   /**
-   * Applies RF-101 to what the form sent.
+   * Answers the refusal of a form, naming the field.
    *
-   * @type {(input: Input) => string | null}
+   * @param {Input} input What the form sent.
+   * @returns {Outcome} The refusal.
    */
-  const refuseOf = R.cond([
-    [hasNoEmail, R.always('email')],
-    [hasNoName, R.always('firstName')],
-    [hasWeakPassword, R.always('password')],
-    [R.T, R.always(null)],
-  ]);
+  const refusedForm = (input) => fail('VALIDATION', {field: form.refuseOf(input)});
 
-  const normalisedEmailOf = (/** @type {Input} */ input) => (utilities.isString(input.email)
-    ? input.email.trim().toLowerCase()
+  /**
+   * Reads the address as typed, normalised.
+   *
+   * @param {Input} input What the form sent.
+   * @returns {string} The address, trimmed and lowered.
+   */
+  const typedEmailOf = (input) => /** @type {string} */ (input.email).trim().toLowerCase();
+
+  /**
+   * Reads the address when it is a string.
+   *
+   * @param {Input} input What the form sent.
+   * @returns {string | null} The address, or `null` when it is not one.
+   */
+  const normalisedEmailOf = (input) => (utilities.isString(input.email)
+    ? typedEmailOf(input)
     : null);
 
-  const typedPasswordOf = (/** @type {Input} */ input) =>
-    (utilities.isString(input.password) ? input.password : '');
+  /**
+   * Reads the password as typed.
+   *
+   * @param {Input} input Credentials as typed.
+   * @returns {string} The password, or the empty string when it is not one.
+   */
+  const typedPasswordOf = (input) => (utilities.isString(input.password)
+    ? /** @type {string} */ (input.password)
+    : '');
 
   /**
    * Builds the row a sign up writes.
@@ -140,32 +139,12 @@ const Auth = (config) => {
    * @param {Input} input What the form sent.
    * @returns {NewAccount} The account.
    */
-  const accountToWrite = (/** @type {Input} */ input) => ({
-    email: normalisedEmailOf(input),
-    passwordHash: passwords.hash(input.password),
-    firstName: input.firstName.trim(),
+  const accountToWrite = (input) => ({
+    email: /** @type {string} */ (normalisedEmailOf(input)),
+    passwordHash: passwords.hash(typedPasswordOf(input)),
+    firstName: /** @type {string} */ (input.firstName).trim(),
     createdAt: clock.toIso(input.at),
   });
-
-  /**
-   * Opens a web session and answers what the interface needs to set the cookie.
-   *
-   * @param {string} userId Account identifier.
-   * @param {number} at Instant of the sign in.
-   * @returns {{userId: string, token: string, maxAgeSeconds: number}} The session.
-   */
-  /**
-   * Opens a web session and answers what the interface needs to set the cookie.
-   *
-   * @param {string} userId Account identifier.
-   * @param {number} at Instant of the sign in.
-   * @returns {{userId: string, token: string, maxAgeSeconds: number}} The session.
-   */
-  const sessionFor = (userId, at) => {
-    const session = sessions.start({userId, kind: sessions.kinds.WEB, at});
-
-    return {userId, token: session.token, maxAgeSeconds: WEB_SESSION_SECONDS};
-  };
 
   /**
    * Writes the account and opens its session, or says the email was taken.
@@ -175,7 +154,9 @@ const Auth = (config) => {
   const signUp = (input) => {
     const userId = users.create(accountToWrite(input));
 
-    return userId === null ? fail('EMAIL_TAKEN') : ok(sessionFor(userId, input.at));
+    return userId === null
+      ? fail('EMAIL_TAKEN')
+      : ok(webSession.open(userId, input.at));
   };
 
   /**
@@ -184,14 +165,17 @@ const Auth = (config) => {
    * @type {(input: Input) => Outcome}
    */
   const register = R.cond([
-    [
-      (/** @type {Input} */ input) => refuseOf(input) !== null,
-      (/** @type {Input} */ input) => fail('VALIDATION', {field: refuseOf(input)}),
-    ],
+    [isRefused, refusedForm],
     [R.T, signUp],
   ]);
 
-  const accountOfCredentials = (/** @type {Input} */ input) => {
+  /**
+   * Reads the account behind the credentials.
+   *
+   * @param {Input} input Credentials as typed.
+   * @returns {Account | null} The account, or `null` when nothing matched.
+   */
+  const accountOfCredentials = (input) => {
     const email = normalisedEmailOf(input);
 
     return email === null ? null : users.findByEmail(email);
@@ -200,37 +184,57 @@ const Auth = (config) => {
   /**
    * Reads the hash a login is compared against: the stored one, or the decoy.
    *
-   * @param {Account | null} account The account,
-   *   or `null` when no address matched.
+   * @param {Account | null} account The account, or `null` when nothing matched.
    * @returns {string} The stored hash, or the decoy.
    */
   const storedHashOf = (account) => account?.passwordHash ?? decoyHash;
 
-  const isAccepted = (/** @type {Input} */ input) =>
-    (/** @type {Account} */ account) => account !== null
-    && passwords.matches(typedPasswordOf(input), storedHashOf(account));
+  /**
+   * Tells whether the typed password matches the account, decoy included.
+   *
+   * @param {Input} input Credentials as typed.
+   * @param {Account | null} account The account behind the address.
+   * @returns {boolean} True when it matches.
+   */
+  const matchesPassword = (input, account) => passwords.matches(
+    typedPasswordOf(input), storedHashOf(account),
+  );
 
   /**
-   * Rewrites the hash when its factors are older, and answers the account either
-   * way, so the session can be opened with it.
+   * Tells whether the stored factors of an account are older than the current ones.
+   *
+   * @param {Account} account The account that matched.
+   * @returns {boolean} True when it has to be rewritten.
+   */
+  const needsFreshFactors = (account) => passwords.needsRehash(storedHashOf(account));
+
+  /**
+   * Rewrites the hash of an account with the current factors.
    *
    * @param {Input} input Credentials and the instant.
    * @param {Account} account The account that matched.
-   * @returns {Account} The same account.
+   * @returns {Account} The same account, now stored with current factors.
    */
-  const withFreshFactors = (input, account) => R.ifElse(
-    () => passwords.needsRehash(storedHashOf(account)),
-    () => {
-      users.setPasswordHash({
-        userId: account.id,
-        passwordHash: passwords.hash(typedPasswordOf(input)),
-        updatedAt: clock.toIso(input.at),
-      });
+  const rewriteFactors = (input, account) => {
+    users.setPasswordHash({
+      userId: account.id,
+      passwordHash: passwords.hash(typedPasswordOf(input)),
+      updatedAt: clock.toIso(input.at),
+    });
 
-      return account;
-    },
-    R.always(account),
-  )();
+    return account;
+  };
+
+  /**
+   * Rewrites the hash when its factors are older, and answers the account either way.
+   *
+   * @param {Input} input Credentials and the instant.
+   * @param {Account} account The account that matched.
+   * @returns {Account} The account, with current factors or as it was.
+   */
+  const withFreshFactors = (input, account) => (needsFreshFactors(account)
+    ? rewriteFactors(input, account)
+    : account);
 
   /**
    * Signs an account in.
@@ -240,8 +244,8 @@ const Auth = (config) => {
   const login = (input) => {
     const account = accountOfCredentials(input);
 
-    return account !== null && isAccepted(input)(account)
-      ? ok(sessionFor(withFreshFactors(input, account).id, input.at))
+    return account !== null && matchesPassword(input, account)
+      ? ok(webSession.open(withFreshFactors(input, account).id, input.at))
       : fail('INVALID_CREDENTIALS');
   };
 
@@ -263,8 +267,9 @@ const Auth = (config) => {
    *
    * @type {(input: Input) => Outcome}
    */
-  const logout = (/** @type {Input} */ input) =>
-    ok({closed: sessions.revoke({token: input.token ?? '', at: input.at})});
+  const logout = (input) => ok({
+    closed: sessions.revoke({token: input.token ?? '', at: input.at}),
+  });
 
   return Object.freeze({register, login, session, logout});
 };
