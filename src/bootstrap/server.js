@@ -9,6 +9,7 @@ import {readFileSync} from 'node:fs';
 import {serve} from '@hono/node-server';
 
 import {Auth} from '../app/auth.js';
+import {Profile} from '../app/profile.js';
 import {Health} from '../app/health.js';
 import {Dni} from '../domain/dni.js';
 import {Problems} from '../domain/problems.js';
@@ -108,8 +109,9 @@ const sessions = Sessions({
 });
 const users = Users({database, newId: () => randomUUID()});
 const auth = Auth({
-  users, passwords, sessions, dni, cipher, result: Result(), clock: time, utilities,
+  users, passwords, sessions, result: Result(), clock: time, utilities,
 });
+const profile = Profile({users, dni, cipher, result: Result(), clock: time});
 
 /**
  * Schema version applied, or 0 when the database has not been migrated yet.
@@ -140,6 +142,7 @@ const {handler} = App({
 
 AuthRoutes({
   auth,
+  profile,
   cookie: SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE}),
   clock: time,
   problem,

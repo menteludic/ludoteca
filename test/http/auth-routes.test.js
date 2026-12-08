@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import test from 'node:test';
 
 import {Auth} from '../../src/app/auth.js';
+import {Profile} from '../../src/app/profile.js';
 import {Dni} from '../../src/domain/dni.js';
 import {Problems} from '../../src/domain/problems.js';
 import {Result} from '../../src/domain/result.js';
@@ -44,18 +45,24 @@ const fixture = () => {
   const problems = Problems();
   let drawn = 0;
 
+  const users = Users({database, newId: () => `user-${++drawn}`});
   const auth = Auth({
-    users: Users({database, newId: () => `user-${++drawn}`}),
+    users,
     passwords: Passwords({crypto: {scryptSync, randomBytes, timingSafeEqual}, utilities}),
     sessions: Sessions({
       database, crypto: {randomBytes, createHash}, clock, utilities,
       rules: SessionRules({utilities}),
     }),
+    result: Result(),
+    clock,
+    utilities,
+  });
+  const profile = Profile({
+    users,
     dni: Dni(),
     cipher: DniCipher({crypto: {createCipheriv, createDecipheriv, randomBytes}, key: KEY}),
     result: Result(),
     clock,
-    utilities,
   });
 
   const {handler} = App({
@@ -69,6 +76,7 @@ const fixture = () => {
 
   AuthRoutes({
     auth,
+    profile,
     cookie: SessionCookie({name: 'ludoteca_session', secure: false}),
     clock,
     problem: Problem({problems, titles: messages.problems.titles}),

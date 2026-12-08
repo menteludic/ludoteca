@@ -44,6 +44,7 @@ const NO_CONTENT = 204;
 /**
  * @typedef {object} AuthRoutesConfig
  * @property {import('../app/auth.js').AuthShape} auth The cases of use.
+ * @property {import('../app/profile.js').ProfileShape} profile The profile cases.
  * @property {import('./session-cookie.js').SessionCookieShape} cookie The cookie.
  * @property {{nowMs: () => number}} clock The instant, in milliseconds.
  * @property {{build: (code: string, detail: string) => {status: number}}} problem
@@ -58,7 +59,7 @@ const NO_CONTENT = 204;
  * @returns {{mount: (app: import('hono').Hono) => import('hono').Hono}} Frozen mount.
  */
 const AuthRoutes = (config) => {
-  const {auth, cookie, clock, problem, messages} = config ?? {};
+  const {auth, profile, cookie, clock, problem, messages} = config ?? {};
 
   const missing = [['auth', auth], ['cookie', cookie], ['clock', clock],
     ['problem', problem], ['messages', messages]].filter(([, value]) => value === undefined);
@@ -161,7 +162,7 @@ const AuthRoutes = (config) => {
       const found = await sessionOf(c);
       if (found instanceof Response) return found;
 
-      const outcome = auth.profile({userId: found.userId, viewerId: found.userId});
+      const outcome = profile.profile({userId: found.userId, viewerId: found.userId});
 
       return outcome.ok
         ? c.json(outcome.value, OK)
@@ -175,7 +176,7 @@ const AuthRoutes = (config) => {
       const parsed = PROFILE.safeParse(await c.req.json().catch(() => ({})));
       if (!parsed.success) return answer(c, 'VALIDATION');
 
-      const outcome = auth.updateProfile({
+      const outcome = profile.updateProfile({
         userId: found.userId, dni: parsed.data.dni, at: clock.nowMs(),
       });
 
