@@ -24,6 +24,10 @@
       "GAME_ON_LOAN": "Ese juego está prestado y no se puede retirar.",
       "FORBIDDEN": "No tienes permiso para esta acción.",
       "IMPORT_BLOCKED": "No se puede importar con un evento abierto o con juegos fuera.",
+      "EMAIL_TAKEN": "Ese correo ya tiene una cuenta. Prueba a entrar.",
+      "INVALID_CREDENTIALS": "El correo o la contraseña no son correctos.",
+      "UNAUTHENTICATED": "Entra en tu cuenta para continuar.",
+      "VALIDATION": "Revisa los datos: hay algo que no encaja.",
       "NOT_FOUND": "Esa dirección no existe.",
       "INTERNAL": "Algo ha fallado por nuestra parte."
     }
