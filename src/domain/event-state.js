@@ -8,6 +8,10 @@
  * The instant always arrives as a parameter. This module never reads a clock,
  * so the same call with the same instant answers the same thing forever.
  *
+ * Every step has a name: a question about one slot (`isInCourseAt`), a question
+ * about one pair (`isOpenPairAt`), the instant a pair starts. The sorts and the
+ * filters are given those names instead of an arrow written in place.
+ *
  * Rules kept here: RN-10 (delivery with the event closed), RN-21 (only one
  * event open at a time) and RN-22 (open and close with the slots, manual close
  * until the end of the slot in course).
@@ -40,7 +44,9 @@ const EventState = (config) => {
    * @param {Slot} one Slot as stored.
    * @returns {{slot: Slot, start: number, end: number}} Slot and its bounds.
    */
-  const bounds = (one) => ({slot: one, start: time.toMs(one.startsAt), end: time.toMs(one.endsAt)});
+  const bounds = (one) => ({
+    slot: one, start: time.toMs(one.startsAt), end: time.toMs(one.endsAt),
+  });
 
   /**
    * Tells whether an instant falls inside a slot, both ends included: the event
@@ -54,21 +60,44 @@ const EventState = (config) => {
   const contains = (start, end, instant) => instant >= start && instant <= end;
 
   /**
+   * Tells whether a slot is in course at an instant.
+   *
+   * @param {number} instant Instant to place, in milliseconds.
+   * @param {Slot} one Slot to ask about.
+   * @returns {boolean} True when it is in course.
+   */
+  const isInCourseAt = R.curry((instant, one) => {
+    const {start, end} = bounds(one);
+
+    return contains(start, end, instant);
+  });
+
+  /**
+   * Tells whether a slot has not ended at an instant.
+   *
+   * @param {number} instant Instant to look from, in milliseconds.
+   * @param {Slot} one Slot to ask about.
+   * @returns {boolean} True when its end is still ahead.
+   */
+  const hasNotEndedAt = R.curry((instant, one) => time.toMs(one.endsAt) >= instant);
+
+  /**
+   * Reads the first instant of a slot, in milliseconds.
+   *
+   * @param {Slot} one Slot as stored.
+   * @returns {number} Its first millisecond.
+   */
+  const startingAtOf = (one) => time.toMs(one.startsAt);
+
+  /**
    * Returns the slot in course at an instant, or `null`.
    *
    * @param {Slot[]} slots Slots of one event, in any order.
    * @param {Instant} at Instant to place.
    * @returns {Slot | null} Slot in course.
    */
-  const slotInCourse = (slots, at) => {
-    const instant = time.toMs(at);
-    const found = (slots ?? []).find((one) => {
-      const {start, end} = bounds(one);
-      return contains(start, end, instant);
-    });
-
-    return found ?? null;
-  };
+  const slotInCourse = (slots, at) => (slots ?? []).find(isInCourseAt(time.toMs(at)))
+    ?? null;
 
   /**
    * Returns the first slot that has not ended yet: the one on screen when the
@@ -79,11 +108,9 @@ const EventState = (config) => {
    * @returns {Slot | null} Next slot.
    */
   const nextSlot = (slots, at) => {
-    const instant = time.toMs(at);
-    const pending = R.sortWith([R.ascend((/** @type {Slot} */ one) => time.toMs(one.startsAt))])(
-      (slots ?? []).filter((one) => time.toMs(one.endsAt) >= instant));
+    const pending = R.sortBy(startingAtOf, (slots ?? []).filter(hasNotEndedAt(time.toMs(at))));
 
-    return /** @type {Slot | null} */ (pending[0] ?? null);
+    return /** @type {Slot | null} */ (pending [0] ?? null);
   };
 
   /**
@@ -94,13 +121,72 @@ const EventState = (config) => {
    * @returns {boolean} True when the event is open.
    */
   const isOpen = ({event, slots, at}) => {
-    if (slotInCourse(slots, at) === null) return false;
-
     const until = event.manualClosedUntil;
-    if (until === undefined || until === null) return true;
+    const closedManually = until !== undefined && until !== null;
+    const stillClosed = closedManually && time.toMs(at) <= time.toMs(until);
 
-    return time.toMs(at) > time.toMs(until);
+    return slotInCourse(slots, at) !== null && !stillClosed;
   };
+
+  /**
+   * Reads the slot of a pair, when it has one.
+   *
+   * @param {{slot: Slot | null}} pair The pair.
+   * @returns {Slot} The slot.
+   */
+  const slotOf = (pair) => /** @type {Slot} */ (pair.slot);
+
+  /**
+   * Builds the question "which slot of this event is in course".
+   *
+   * @param {Instant} at Instant to place.
+   * @returns {(event: EventWithSlots) => {event: EventWithSlots, slot: Slot | null}}
+   *   The pair for one event.
+   */
+  const pairWithSlotAt = (at) => (event) => ({event, slot: slotInCourse(event.slots, at)});
+
+  /**
+   * Tells whether the slot of a pair is in course and its event open.
+   *
+   * @param {Instant} at Instant to place.
+   * @param {{event: EventWithSlots, slot: Slot | null}} pair The pair.
+   * @returns {boolean} True when the event is open through that slot.
+   */
+  const isOpenPairAt = R.curry((at, pair) => pair.slot !== null
+    && isOpen({event: pair.event, slots: [slotOf(pair)], at}));
+
+  /**
+   * Reads the first instant of the slot of a pair, in milliseconds.
+   *
+   * @param {{event: EventWithSlots, slot: Slot | null}} pair The pair.
+   * @returns {number} Its first millisecond.
+   */
+  const pairStartOf = (pair) => time.toMs(/** @type {Slot} */ (pair.slot).startsAt);
+
+  /**
+   * Reads when the event of a pair was created, or the instant it is looked from.
+   *
+   * @param {number} instant Instant to place, in milliseconds.
+   * @param {{event: EventWithSlots}} pair The pair.
+   * @returns {number} Milliseconds of the creation.
+   */
+  const createdAtOrAt = R.curry((instant, pair) => time.toMs(pair.event.createdAt ?? instant));
+
+  /**
+   * Builds the question "when was this event created, or when are we looking".
+   *
+   * @param {number} instant Instant to place, in milliseconds.
+   * @returns {(pair: {event: EventWithSlots}) => number} The question.
+   */
+  const createdAtFrom = (instant) => (pair) => createdAtOrAt(instant, pair);
+
+  /**
+   * Reads the identifier of the event of a pair.
+   *
+   * @param {{event: EventWithSlots}} pair The pair.
+   * @returns {string} The identifier.
+   */
+  const eventIdOf = (pair) => pair.event.id;
 
   /**
    * Returns the single event that may be open at an instant (RN-21): of the
@@ -114,17 +200,14 @@ const EventState = (config) => {
    */
   const openEventOf = (events, at) => {
     const instant = time.toMs(at);
-    const inCourse = (events ?? [])
-      .map((one) => ({event: one, slot: slotInCourse(one.slots, at)}))
-      .filter((pair) => pair.slot !== null && isOpen({event: pair.event, slots: [pair.slot], at}))
-      .map((pair) => ({...pair, start: time.toMs(/** @type {Slot} */ (pair.slot).startsAt)}));
+    const inCourse = (events ?? []).map(pairWithSlotAt(at)).filter(isOpenPairAt(at));
 
     if (inCourse.length === 0) return null;
 
     const ranked = R.sortWith([
-      R.ascend((pair) => pair.start),
-      R.ascend((pair) => time.toMs(pair.event.createdAt ?? instant)),
-      R.ascend((pair) => pair.event.id),
+      R.ascend(pairStartOf),
+      R.ascend(createdAtFrom(instant)),
+      R.ascend(eventIdOf),
     ], inCourse);
 
     const winner = /** @type {{event: EventWithSlots}} */ (ranked[0]);
