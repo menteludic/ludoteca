@@ -49,12 +49,22 @@ const App = ({health, clock, requestId, log, problem, messages}) => {
     );
   };
 
-  handler.use('*', async (c, next) => {
+  /**
+   * Marks the answer with the request it belongs to, and logs how long it took.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @param {() => Promise<void>} next The next handler.
+   * @returns {Promise<void>} Nothing to answer.
+   */
+  const handleTrace = async (c, next) => {
     const id = requestId();
+    const started = clock.nowMs();
+
     c.header('X-Request-Id', id);
     c.header('Cache-Control', 'no-store');
-    const started = clock.nowMs();
+
     await next();
+
     log({
       requestId: id,
       method: c.req.method,
@@ -62,20 +72,47 @@ const App = ({health, clock, requestId, log, problem, messages}) => {
       status: c.res.status,
       durationMs: clock.nowMs() - started,
     });
-  });
+  };
 
-  handler.get('/health', async (c) => {
+  /**
+   * Answers whether the application is up.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @returns {Promise<Response>} The health body.
+   */
+  const handleHealth = async (c) => {
     const body = await health();
+
     return c.json(body, body.status === 'ok' ? HTTP_OK : HTTP_UNAVAILABLE);
-  });
+  };
 
-  handler.notFound((c) =>
-    asProblem(c, 'NOT_FOUND', messages.problems.details.NOT_FOUND ?? 'Not found'));
+  /**
+   * Answers a path nobody registered.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @returns {Response} The problem body.
+   */
+  const handleNotFound = (c) => asProblem(
+    c, 'NOT_FOUND', messages.problems.details.NOT_FOUND ?? 'Not found',
+  );
 
-  handler.onError((err, c) => {
+  /**
+   * Answers an error that escaped a handler, without showing it.
+   *
+   * @param {Error} err What escaped.
+   * @param {import('hono').Context} c Hono context.
+   * @returns {Response} The problem body.
+   */
+  const handleError = (err, c) => {
     log({level: 'error', error: err.message, path: c.req.path});
+
     return asProblem(c, 'INTERNAL', messages.problems.details.INTERNAL ?? 'Internal error');
-  });
+  };
+
+  handler.use('*', handleTrace);
+  handler.get('/health', handleHealth);
+  handler.notFound(handleNotFound);
+  handler.onError(handleError);
 
   return Object.freeze({handler});
 };
