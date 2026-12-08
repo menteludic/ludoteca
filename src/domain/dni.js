@@ -270,4 +270,11 @@ const Dni = () => {
   return Object.freeze({normalise, isValid, mask});
 };
 
+/**
+ * @typedef {object} DniShape
+ * @property {(value: *) => string | null} normalise
+ * @property {(value: *) => boolean} isValid
+ * @property {(value: *) => string} mask
+ */
+
 export {Dni};

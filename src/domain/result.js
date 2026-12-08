@@ -18,41 +18,35 @@ import * as R from 'ramda';
  * need and tests can build their own. No configuration today; the day one is
  * needed it arrives as the object this function takes.
  *
- * @returns {{ok: Function, fail: Function, isOk: Function, isFail: Function,
- *   unwrapOr: Function}} Result helpers.
+ * @returns {ResultShape} Result helpers.
  */
 const Result = () => {
   /**
    * Wraps a value in a successful result.
    *
-   * @template T
-   * @param {T} value Value produced by the operation.
-   * @returns {{ok: true, value: T}} Successful result.
+   * @type {(value: *) => {ok: true, value: *}}
    */
   const ok = (value) => ({ok: true, value});
 
   /**
    * Builds a failure from a stable code and its parameters.
    *
-   * @param {string} code Stable code (`GAME_NOT_AVAILABLE`, `EVENT_CLOSED`…).
-   * @param {Record<string, string | number>} [params] Data the message needs.
-   * @returns {{ok: false, error: DomainError}} Failed result.
+   * @type {(code: string, params?: object) => {ok: false,
+   *   error: {code: string, params?: object}}}
    */
   const fail = (code, params = {}) => ({ok: false, error: {code, params}});
 
   /**
    * Tells whether a result is successful.
    *
-   * @param {OkShape | FailShape} result Result to inspect.
-   * @returns {boolean} True when the operation succeeded.
+   * @type {(result: *) => boolean}
    */
   const isOk = (result) => result.ok === true;
 
   /**
    * Tells whether a result is a failure.
    *
-   * @param {OkShape | FailShape} result Result to inspect.
-   * @returns {boolean} True when the operation failed.
+   * @type {(result: *) => boolean}
    */
   const isFail = (result) => result.ok === false;
 
@@ -62,13 +56,26 @@ const Result = () => {
    * Curried with Ramda on purpose: `unwrapOr(0)` gives a function that can be
    * mapped over a list of results, which the plain two-argument version cannot.
    *
-   * @param {*} fallback Value used when the result is a failure.
-   * @param {OkShape | FailShape} [result] Result to read.
-   * @returns {*} The value, the fallback, or a function waiting for the result.
+   * @type {(fallback: *, result?: *) => *}
    */
   const unwrapOr = R.curry((fallback, result) => (isOk(result) ? result.value : fallback));
 
   return Object.freeze({ok, fail, isOk, isFail, unwrapOr});
 };
+
+/**
+ * @typedef {{ok: true, value: *}
+ *   | {ok: false, error: {code: string, params?: object}}} Outcome
+ */
+
+/**
+ * @typedef {object} ResultShape
+ * @property {(value: *) => {ok: true, value: *}} ok
+ * @property {(code: string, params?: object) => {ok: false,
+ *   error: {code: string, params?: object}}} fail
+ * @property {(result: *) => boolean} isOk
+ * @property {(result: *) => boolean} isFail
+ * @property {(fallback: *, result?: *) => *} unwrapOr
+ */
 
 export {Result};

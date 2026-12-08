@@ -87,4 +87,11 @@ const SessionCookie = (config) => {
   return Object.freeze({build, clear, read});
 };
 
+/**
+ * @typedef {object} SessionCookieShape
+ * @property {(input: {token: string, maxAgeSeconds: number}) => string} build
+ * @property {() => string} clear
+ * @property {(header: string | null) => string | null} read
+ */
+
 export {SessionCookie};

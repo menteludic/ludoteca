@@ -24,7 +24,7 @@ const MILLIS_PER_DAY = HOURS_PER_DAY * MILLIS_PER_HOUR;
 
 /** The two kinds of session the application opens.
  *
- * @type {Readonly<Record<string, string>>}
+ * @type {Readonly<{WEB: string, COUNTER: string}>}
  */
 const KINDS = Object.freeze({WEB: 'web', COUNTER: 'counter'});
 
@@ -58,7 +58,7 @@ const COUNTER_IDLE_MILLIS = COUNTER_IDLE_MINUTES * MILLIS_PER_MINUTE;
 
 /**
  * @typedef {object} SessionRulesShape
- * @property {Readonly<Record<string, string>>} kinds The kinds of session.
+ * @property {Readonly<{WEB: string, COUNTER: string}>} kinds The kinds of session.
  * @property {(kind: string) => number | null} lifetimeOf Milliseconds of one kind.
  * @property {(input: {kind: string, at: number}) => number | null} expiryOf When it ends.
  * @property {(input: {row: SessionRow | null, at: number}) => boolean} isUsable
@@ -70,7 +70,7 @@ const COUNTER_IDLE_MILLIS = COUNTER_IDLE_MINUTES * MILLIS_PER_MINUTE;
  *
  * @param {{utilities: import('./utilities.js').UtilitiesShape}} config Generic
  *   predicates, injected like everywhere else.
- * @returns {{kinds: Readonly<Record<string, string>>,
+ * @returns {{kinds: Readonly<{WEB: string, COUNTER: string}>,
  *   lifetimeOf: (kind: string) => number | null,
  *   expiryOf: (input: {kind: string, at: number}) => number | null,
  *   isUsable: (input: {row: SessionRow | null, at: number}) => boolean}}
