@@ -252,3 +252,29 @@ test('the use cases say what they need when a dependency does not arrive', () =>
   assert.throws(() => EventsUse({}), /Events needs dependencies/);
   assert.throws(() => EventsUse({dependencies}), /Events needs events/);
 });
+
+test('every use case answers not found when the event is not there', () => {
+  const {use} = fixture();
+
+  assert.equal(use.addSlot('no-such', {startsAt: '2026-12-19T10:00:00.000Z',
+    endsAt: '2026-12-19T11:00:00.000Z'}).error.code, 'NOT_FOUND');
+  assert.equal(use.removeSlot('no-such', 's1').error.code, 'NOT_FOUND');
+  assert.equal(use.close('no-such', '2026-12-19T11:00:00.000Z').error.code, 'NOT_FOUND');
+});
+
+test('editing with a draft that is refused names the field before looking for it', () => {
+  const {use} = fixture();
+
+  const outcome = use.update('e1', {...DRAFT, requestTtlMinutes: 500});
+
+  assert.equal(outcome.error.code, 'VALIDATION');
+  assert.equal(outcome.error.params.field, 'requestTtl');
+});
+
+test('the actor of a new event travels with it', () => {
+  const {use, stored} = fixture();
+
+  use.create(DRAFT, 'user-7');
+
+  assert.equal(stored[0].draft.createdBy, 'user-7');
+});

@@ -15,6 +15,7 @@ import {Profile} from '../app/profile.js';
 import {Recovery} from '../app/recovery.js';
 import {ResetRules} from '../domain/reset-rules.js';
 import {Resets} from '../infra/auth/resets.js';
+import {Events as EventsUse} from '../app/events.js';
 import {Health} from '../app/health.js';
 import {Dni} from '../domain/dni.js';
 import {Problems} from '../domain/problems.js';
@@ -23,7 +24,10 @@ import {SessionRules} from '../domain/session-rules.js';
 import {Utilities} from '../domain/utilities.js';
 import {App} from '../http/app.js';
 import {AuthRoutes} from '../http/auth-routes.js';
+import {EventRoutes} from '../http/event-routes.js';
 import {Dependencies} from '../domain/dependencies.js';
+import {EventConfig} from '../domain/event-config.js';
+import {EventState} from '../domain/event-state.js';
 import {Problem} from '../http/problem.js';
 import {SessionCookie} from '../http/session-cookie.js';
 import {Passwords} from '../infra/auth/passwords.js';
@@ -31,6 +35,7 @@ import {Sessions} from '../infra/auth/sessions.js';
 import {DniCipher} from '../infra/crypto/dni-cipher.js';
 import {KeyMaterial} from '../infra/crypto/key-material.js';
 import {Database} from '../infra/sqlite/database.js';
+import {Events as EventsTable} from '../infra/sqlite/events.js';
 import {Migrations} from '../infra/sqlite/migrations.js';
 import {Users} from '../infra/sqlite/users.js';
 import {JsDate} from '../infra/time/js-date.js';
@@ -178,6 +183,24 @@ const schema = () => {
   }
 };
 
+/** The rules of an event and when it is open, built once and shared. */
+const eventConfig = EventConfig({time});
+const eventState = EventState({time});
+
+const eventsTable = EventsTable({dependencies, database, newId: () => randomUUID()});
+
+const events = EventsUse({
+  dependencies,
+  events: eventsTable,
+  config: eventConfig,
+  state: eventState,
+  result: Result(),
+  clock,
+});
+
+/** The session cookie, built once and used by every mount. */
+const sessionCookie = SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE});
+
 const {handler} = App({
   clock: time,
   requestId: () => randomUUID(),
@@ -197,7 +220,18 @@ AuthRoutes({
   auth,
   profile,
   recovery,
-  cookie: SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE}),
+  cookie: sessionCookie,
+  clock: time,
+  problem,
+  messages,
+}).mount(handler);
+
+EventRoutes({
+  dependencies,
+  events,
+  users,
+  auth,
+  cookie: sessionCookie,
   clock: time,
   problem,
   messages,

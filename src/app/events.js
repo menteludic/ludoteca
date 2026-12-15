@@ -159,6 +159,24 @@ const Events = (config) => {
   };
 
   /**
+   * Reads every event with the state it has at an instant, for the list the
+   * administration shows: the name, the dates, whether it is open and how many
+   * slots it has. The rest of the settings are not read by that screen.
+   *
+   * @param {string} at Instant the list is asked at.
+   * @returns {object[]} One line per event, newest first.
+   */
+  const list = (at) => events.all().map((/** @type {Event} */ event) => ({
+    id: event.id,
+    name: event.name,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+    timezone: event.timezone,
+    slots: event.slots.length,
+    state: state.isOpen({event, slots: event.slots, at}) ? 'open' : 'closed',
+  }));
+
+  /**
    * Builds what the page without a session shows (RF-307).
    *
    * @param {string} eventId Event identifier.
@@ -186,7 +204,8 @@ const Events = (config) => {
     });
   };
 
-  return Object.freeze({create, update, addSlot, removeSlot, close, reopen, stateAt, publicView});
+  return Object.freeze({create, update, addSlot, removeSlot, close, reopen, stateAt, list,
+    publicView});
 };
 
 /**
@@ -207,6 +226,7 @@ const Events = (config) => {
  * @property {(eventId: string) => Outcome} reopen
  * @property {(at: string) => {open: object | null, contenders: number,
  *   needsAttention: boolean}} stateAt
+ * @property {(at: string) => object[]} list
  * @property {(eventId: string, at: string) => Outcome} publicView
  */
 

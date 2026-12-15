@@ -42,6 +42,164 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /events:
+    get:
+      operationId: listEvents
+      tags:
+        - eventos
+      summary: Listar los eventos (administración)
+      description: |
+        Los eventos, el más reciente primero, con su estado en este instante.
+        Exige sesión con rol `event_admin` o `app_admin`.
+      responses:
+        '200':
+          description: Los eventos
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createEvent
+      tags:
+        - eventos
+      summary: Crear un evento
+      description: |
+        Nombre, descripción, instrucciones, política de datos, fechas, zona y
+        ajustes. Se rechaza sin ningún método de acceso activo (RN-28), con un
+        bloqueo de solicitud fuera de 1–120 minutos (RN-29) o con una lista del
+        panel fuera de 1–20 (RF-310).
+      responses:
+        '201':
+          description: Creado
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /events/open:
+    get:
+      operationId: getOpenEvent
+      tags:
+        - eventos
+      summary: Qué evento está abierto ahora
+      description: |
+        El evento que abre en este instante, si hay alguno (RN-21). Cuando dos
+        franjas coinciden se abre una sola y la respuesta lo advierte con
+        `needsAttention` (RF-305).
+      responses:
+        '200':
+          description: Estado
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /events/{id}:
+    get:
+      operationId: getPublicEvent
+      tags:
+        - eventos
+      summary: Página pública del evento
+      description: |
+        Sin sesión: nombre, descripción, instrucciones, política de datos,
+        estado y próxima franja (RF-307). No lleva límites del panel, ni tiempo
+        de bloqueo, ni quién lo creó.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: El evento
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateEvent
+      tags:
+        - eventos
+      summary: Editar un evento
+      responses:
+        '200':
+          description: Guardado
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/slots:
+    post:
+      operationId: addEventSlot
+      tags:
+        - eventos
+      summary: Añadir una franja
+      description: |
+        Tiene que caber dentro del evento y no compartir ningún momento con otra
+        franja; tocarse en el borde sí vale (RF-302). El campo del rechazo dice
+        `slotOutside` o `slotOverlap`.
+      responses:
+        '201':
+          description: Creada
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/slots/{slotId}:
+    delete:
+      operationId: removeEventSlot
+      tags:
+        - eventos
+      summary: Quitar una franja
+      responses:
+        '200':
+          description: Quitada
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /events/{id}/close:
+    post:
+      operationId: closeEvent
+      tags:
+        - eventos
+      summary: Cerrar el evento a mano
+      description: |
+        Cierra hasta el final de la franja en curso (RN-22). Sin franja en curso
+        no hay nada que cerrar y responde `EVENT_CLOSED`.
+      responses:
+        '200':
+          description: Cerrado, con la hora hasta la que dura
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /events/{id}/reopen:
+    post:
+      operationId: reopenEvent
+      tags:
+        - eventos
+      summary: Reabrir el evento
+      responses:
+        '200':
+          description: Reabierto
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /auth/forgot:
     post:
       operationId: requestPasswordReset
