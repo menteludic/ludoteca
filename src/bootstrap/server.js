@@ -23,6 +23,7 @@ import {SessionRules} from '../domain/session-rules.js';
 import {Utilities} from '../domain/utilities.js';
 import {App} from '../http/app.js';
 import {AuthRoutes} from '../http/auth-routes.js';
+import {Dependencies} from '../domain/dependencies.js';
 import {Problem} from '../http/problem.js';
 import {SessionCookie} from '../http/session-cookie.js';
 import {Passwords} from '../infra/auth/passwords.js';
@@ -53,6 +54,9 @@ const DATABASE_PATH = process.env.DATABASE_PATH ?? '/data/ludoteca.db';
 
 /** Bytes of the key that encrypts identifiers at rest (SEC-13). */
 const DNI_KEY_BYTES = 32;
+
+/** The checks every factory asks about its dependencies, built once here. */
+const dependencies = Dependencies();
 
 /** Reads the key material of the environment. */
 const keyMaterial = KeyMaterial();
@@ -123,12 +127,15 @@ const sessions = Sessions({
   database, crypto: {randomBytes, createHash}, clock: time, utilities, rules,
 });
 const users = Users({database, newId: () => randomUUID()});
-const form = AccountForm({passwords, utilities});
-const webSession = WebSession({sessions});
+const form = AccountForm({dependencies, passwords, utilities});
+const webSession = WebSession({dependencies, sessions});
 const auth = Auth({
+  dependencies,
   form, webSession, users, passwords, sessions, result: Result(), clock: time, utilities,
 });
-const profile = Profile({users, dni, cipher, result: Result(), clock: time});
+const profile = Profile({
+  dependencies, users, dni, cipher, result: Result(), clock: time,
+});
 
 /**
  * Declares in the log the letter that would leave. There is no provider yet, and
@@ -145,8 +152,9 @@ const noteUndelivered = (letter) => log({
 const mail = {send: noteUndelivered};
 
 const recovery = Recovery({
-  resets: Resets({database, crypto: {randomBytes, createHash}}),
-  rules: ResetRules({time}),
+  dependencies,
+  resets: Resets({dependencies, database, crypto: {randomBytes, createHash}}),
+  rules: ResetRules({dependencies, time}),
   users,
   passwords,
   mail,
@@ -185,6 +193,7 @@ const {handler} = App({
 });
 
 AuthRoutes({
+  dependencies,
   auth,
   profile,
   recovery,

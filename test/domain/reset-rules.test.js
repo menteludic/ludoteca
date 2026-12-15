@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import {Dependencies} from '../../src/domain/dependencies.js';
 import {ResetRules} from '../../src/domain/reset-rules.js';
 import {JsDate} from '../../src/infra/time/js-date.js';
 
+const dependencies = Dependencies();
+
 const calendar = JsDate({Date, Intl});
-const rules = ResetRules({time: calendar});
+const rules = ResetRules({dependencies, time: calendar});
 
 /** Milliseconds in the units the rules speak in. */
 const MINUTE = 60_000;
@@ -64,5 +67,6 @@ test('the window of the limit is one hour, read from the instant handed in', () 
 });
 
 test('the module refuses to be built without a calendar', () => {
-  assert.throws(() => ResetRules(/** @type {any} */ ({})), /needs time/);
+  assert.throws(() => ResetRules({dependencies}), /needs time/);
+  assert.throws(() => ResetRules(), /needs dependencies/);
 });

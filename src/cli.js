@@ -8,16 +8,21 @@
  *   node src/cli.js backup --to /data/backups/pre-<sha>.db [--keep 5]
  *   node src/cli.js create-admin --email <email> --first-name <name>
  *     [--last-name <surname>] [--password <password>]
+ *   node src/cli.js import:collection [--user <ludoya-user>] [--out <file.json>]
  */
 
 import {randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
-import {existsSync, readFileSync, readdirSync, statSync, unlinkSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join} from 'node:path';
 
+import {CollectionImport} from './app/collection-import.js';
 import {Health} from './app/health.js';
+import {CollectionEntry} from './domain/collection-entry.js';
+import {Dependencies} from './domain/dependencies.js';
 import {Utilities} from './domain/utilities.js';
 import {Passwords} from './infra/auth/passwords.js';
 import {Prune} from './infra/files/prune.js';
+import {LudoyaCollection} from './infra/ludoya/collection.js';
 import {Database} from './infra/sqlite/database.js';
 import {Migrations} from './infra/sqlite/migrations.js';
 import {JsDate} from './infra/time/js-date.js';
@@ -32,6 +37,18 @@ const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
 /** Node puts the first own argument after the executable and the script. */
 const ARGV_OFFSET = 2;
+
+/** Collection of the association in Ludoya, when no other one is named. */
+const DEFAULT_LUDOYA_USER = 'menteludic';
+
+/** The checks every factory asks about its dependencies, built once here. */
+const dependencies = Dependencies();
+
+/** Spaces one level of JSON is indented with. */
+const INDENT_SPACES = 2;
+
+/** Who we are, so a source we read sees a name instead of an anonymous client. */
+const USER_AGENT = 'ludoteca (asociacion Menteludic; importacion del catalogo)';
 
 /** The clock and the calendar of the process, captured here and passed down. */
 const time = JsDate({Date, Intl});
@@ -203,8 +220,62 @@ const createAdmin = (args) => {
   return EXIT_OK;
 };
 
-/** @type {Record<string, (args: string[]) => number>} */
+/**
+ * Asks for a JSON document, refusing an answer that is not one.
+ *
+ * @param {string} url Absolute address.
+ * @returns {Promise<*>} The document.
+ */
+const fetchJson = async (url) => {
+  const response = await fetch(url, {
+    headers: {accept: 'application/json', 'user-agent': USER_AGENT},
+  });
+
+  if (!response.ok) throw new Error(`the collection answered ${response.status}`);
+
+  return response.json();
+};
+
+/**
+ * Imports the collection of the association into a JSON file the catalogue can
+ * read. A one-shot: the app never asks Ludoya for anything while serving.
+ *
+ * @param {string[]} args Remaining `import:collection` arguments.
+ * @returns {Promise<number>} Exit code.
+ */
+const importCollection = async (args) => {
+  const user = option(args, '--user') ?? DEFAULT_LUDOYA_USER;
+  const out = option(args, '--out');
+
+  const importer = CollectionImport({
+    dependencies,
+    source: LudoyaCollection({dependencies, fetchJson, user}),
+    entry: CollectionEntry(),
+  });
+
+  const result = await importer.run();
+
+  if (out !== null) {
+    writeFileSync(out, `${JSON.stringify({
+      source: 'ludoya', user, importedAt: clock(), ...result,
+    }, null, INDENT_SPACES)}\n`);
+  }
+
+  log({
+    command: 'import:collection',
+    user,
+    total: result.total,
+    entries: result.entries.length,
+    skipped: result.skipped,
+    out: out ?? null,
+  });
+
+  return EXIT_OK;
+};
+
+/** @type {Record<string, (args: string[]) => number | Promise<number>>} */
 const COMMANDS = {
+  'import:collection': (args) => importCollection(args),
   health: () => health(),
   migrate: () => migrate(),
   backup: (args) => backup(args),
@@ -219,4 +290,4 @@ if (run === undefined) {
   process.exit(EXIT_USAGE);
 }
 
-process.exit(run(args));
+process.exitCode = await run(args);

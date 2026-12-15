@@ -1,0 +1,97 @@
+/**
+ * Bringing the association's collection into the catalogue (P18, P19).
+ *
+ * The importer asks a source for pages and a reader for entries; it does not
+ * know whether the source is Ludoya's endpoint, the public API with a key, or a
+ * file somebody kept. That is the whole point: when the source changes, this
+ * file does not.
+ *
+ * The import stops on the total it was told, and also on an empty page, so a
+ * source that lies about its total cannot keep the loop going.
+ */
+
+/** The dependencies the importer needs. */
+const NEEDED = ['source', 'entry'];
+
+/**
+ * @typedef {object} CollectionImportConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
+ * @property {{fetchPage: (index: number) => Promise<{total: number, games: object[]}>}} source
+ *   Where the pages come from.
+ * @property {import('../domain/collection-entry.js').CollectionEntryShape} entry Reads one
+ *   raw game.
+ */
+
+/**
+ * Builds the importer.
+ *
+ * @param {CollectionImportConfig} config Dependencies, all of them injected.
+ * @returns {{run: () => Promise<{total: number, entries: object[], skipped: number}>}}
+ *   Frozen module.
+ */
+const CollectionImport = (config) => {
+  const {dependencies} = config ?? {};
+
+  if (dependencies === undefined) throw new Error('CollectionImport needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('CollectionImport', NEEDED, config ?? {});
+  const {source, entry} = deps;
+
+  /**
+   * Reads one page and says whether it is the last one.
+   *
+   * @param {number} index Page to read.
+   * @param {number} gathered How many games were read before it.
+   * @returns {Promise<{games: object[], total: number, last: boolean}>} The page.
+   */
+  const readPage = async (index, gathered) => {
+    const page = await source.fetchPage(index);
+    const last = page.games.length === 0 || gathered + page.games.length >= page.total;
+
+    return {games: page.games, total: page.total, last};
+  };
+
+  /**
+   * Reads pages until the collection ends.
+   *
+   * @param {number} index Page to read.
+   * @param {object[]} raw Everything read so far.
+   * @returns {Promise<{raw: object[], total: number}>} Everything read.
+   */
+  const readFrom = async (index, raw) => {
+    const page = await readPage(index, raw.length);
+
+    if (page.last) return {raw: [...raw, ...page.games], total: page.total};
+
+    return readFrom(index + 1, [...raw, ...page.games]);
+  };
+
+  /**
+   * Turns the raw games into entries, counting the ones that are not games.
+   *
+   * @param {object[]} raw Everything the source served.
+   * @returns {{entries: object[], skipped: number}} Entries and what was left out.
+   */
+  const entriesOf = (raw) => {
+    const entries = raw.map((one) => entry.fromLudoya(one)).filter((one) => one !== null);
+
+    return {entries, skipped: raw.length - entries.length};
+  };
+
+  /**
+   * Imports the whole collection.
+   *
+   * @returns {Promise<{total: number, entries: object[], skipped: number}>} The catalogue.
+   */
+  const run = async () => {
+    const {raw, total} = await readFrom(0, []);
+
+    return {total, ...entriesOf(raw)};
+  };
+
+  return Object.freeze({run});
+};
+
+export {CollectionImport};

@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import test from 'node:test';
 
+import {Dependencies} from '../../src/domain/dependencies.js';
 import {AccountForm} from '../../src/domain/account-form.js';
 import {Auth} from '../../src/app/auth.js';
 import {WebSession} from '../../src/app/web-session.js';
@@ -27,6 +28,8 @@ import {DniCipher} from '../../src/infra/crypto/dni-cipher.js';
 import {Database} from '../../src/infra/sqlite/database.js';
 import {Migrations} from '../../src/infra/sqlite/migrations.js';
 import {Users} from '../../src/infra/sqlite/users.js';
+
+const dependencies = Dependencies();
 
 const messages = JSON.parse(readFileSync(new URL('../../src/web/ui/es.json', import.meta.url), 'utf8'));
 const KEY = Buffer.alloc(32, 3);
@@ -57,8 +60,9 @@ const fixture = () => {
     rules: SessionRules({utilities}),
   });
   const auth = Auth({
-    form: AccountForm({passwords, utilities}),
-    webSession: WebSession({sessions}),
+    dependencies,
+    form: AccountForm({dependencies, passwords, utilities}),
+    webSession: WebSession({dependencies, sessions}),
     users,
     passwords,
     sessions,
@@ -67,6 +71,7 @@ const fixture = () => {
     utilities,
   });
   const profile = Profile({
+    dependencies,
     users,
     dni: Dni(),
     cipher: DniCipher({crypto: {createCipheriv, createDecipheriv, randomBytes}, key: KEY}),
@@ -84,8 +89,9 @@ const fixture = () => {
   });
 
   const recovery = Recovery({
-    resets: Resets({database, crypto: {randomBytes, createHash}}),
-    rules: ResetRules({time: clock}),
+    dependencies,
+    resets: Resets({dependencies, database, crypto: {randomBytes, createHash}}),
+    rules: ResetRules({dependencies, time: clock}),
     users,
     passwords,
     mail: {send: () => true},
@@ -97,6 +103,7 @@ const fixture = () => {
   });
 
   AuthRoutes({
+    dependencies,
     auth,
     profile,
     recovery,

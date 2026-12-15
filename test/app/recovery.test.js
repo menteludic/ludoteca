@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import test from 'node:test';
 
+import {Dependencies} from '../../src/domain/dependencies.js';
 import {Recovery} from '../../src/app/recovery.js';
 import {ResetRules} from '../../src/domain/reset-rules.js';
 import {Result} from '../../src/domain/result.js';
@@ -15,6 +16,8 @@ import {JsDate} from '../../src/infra/time/js-date.js';
 import {Database} from '../../src/infra/sqlite/database.js';
 import {Migrations} from '../../src/infra/sqlite/migrations.js';
 import {Users} from '../../src/infra/sqlite/users.js';
+
+const dependencies = Dependencies();
 
 const calendar = JsDate({Date, Intl});
 
@@ -47,8 +50,9 @@ const fixture = () => {
   });
 
   const recovery = Recovery({
-    resets: Resets({database, crypto: {randomBytes, createHash}}),
-    rules: ResetRules({time: calendar}),
+    dependencies,
+    resets: Resets({dependencies, database, crypto: {randomBytes, createHash}}),
+    rules: ResetRules({dependencies, time: calendar}),
     users,
     passwords,
     mail: {send: (letter) => letters.push(letter)},
@@ -179,4 +183,26 @@ test('a short password is refused before the token is spent', () => {
 
 test('the module refuses to be built without its pieces', () => {
   assert.throws(() => Recovery(), /Recovery needs/);
+});
+
+test('Recovery says it needs the dependency checks when they do not arrive', () => {
+  assert.throws(() => Recovery(), /Recovery needs dependencies/);
+});
+
+test('an ask without an address answers the same and sends nothing', () => {
+  const {recovery, letters, close} = fixture();
+
+  const outcome = recovery.requestReset({email: null, at: START});
+
+  assert.equal(outcome.ok, true);
+  assert.equal(letters.length, 0);
+  close();
+});
+
+test('a token that is not text is not a link', () => {
+  const {recovery, close} = fixture();
+
+  assert.equal(recovery.resetPassword({token: 42, password: 'otra frase larga', at: START})
+    .error.code, 'RESET_TOKEN_INVALID');
+  close();
 });

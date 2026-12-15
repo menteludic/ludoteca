@@ -156,3 +156,32 @@ Cada decisión se mantiene mientras no se revise por escrito. Una ADR sustituida
 - **Decisión.** Dos reglas. (1) **Las globales del entorno llegan como dependencia.** `Date` e `Intl` viven en un único adaptador, `src/infra/time/js-date.js` (`JsDate`), que expone `nowMs`, `toMs`, `toIso`, `fromUtcFields` y `formatParts`; el dominio recibe ese objeto y lo llama. `console`, `process`, `crypto` y `fs` se quedan en `src/bootstrap/`, `src/cli.js` y los adaptadores de `src/infra/`, que es donde se capturan; ninguna regla de negocio los nombra. (2) **Todo número con significado se declara como constante con nombre** justo donde se usa, con el porqué en el comentario: `MILLIS_PER_DAY`, `DIGITS_IN_A_DAY_FIELD`, `MAX_MEM_MIB`, `STORED_FIELDS`, `DEFAULT_PORT`, `EXIT_USAGE`, `ARGV_OFFSET`. La regla `no-magic-numbers` de ESLint lo comprueba en todo `src/` (ignora `0`, `1`, `-1`, índices de array y valores por defecto; no mira dentro de las tablas de datos, que son datos).
 - **Alternativa.** Dejar las globales y confiar en la disciplina de revisión (ya falló una vez); permitir `Date` en el dominio, que es lo que hacía la versión anterior de esta ADR (más corto, pero ata las reglas a la librería del lenguaje); o una tabla de constantes compartida en un módulo aparte (acopla módulos entre sí y saca el número de su contexto, que es justo lo que se quiere evitar).
 - **Consecuencia.** El núcleo no nombra ninguna global; tres módulos de dominio (`event-state`, `local-time` y los que lleguen) reciben el calendario en su constructor y fallan al construirse si no se lo dan, sin valores por defecto escondidos. Cambiar de librería de fechas es cambiar un fichero. `new Error` queda como única excepción a la prohibición de `new` en el núcleo: una dependencia que falta es un fallo de programación, no una librería que se vaya a sustituir, y devolverlo como valor lo convertiría en un error de negocio. Cada constante nueva es una línea más y una palabra menos que adivinar al leer.
+
+## ADR-023 · El catálogo viene de Ludoya, no de BGG
+
+**Contexto.** El capítulo de catálogo contaba con la API XML de BGG y un token de
+aplicación. BGG no sirve imágenes por esa vía, restringe la descarga masiva y
+obliga a mantener un token más. La asociación ya tiene la colección curada en
+Ludoya: 644 juegos y sus expansiones, con jugadores, duración y fotos.
+
+**Decisión.** La fuente es la colección de Ludoya de la asociación. La
+importación es **puntual** —un comando, `node src/cli.js import:collection`— que
+escribe un JSON normalizado y, más adelante, las filas del catálogo y las
+imágenes en `IMAGES_DIR`. La aplicación **nunca** llama a Ludoya mientras sirve
+una página.
+
+El acceso está detrás de un puerto (`fetchPage(index)`), con un adaptador por
+fuente: hoy el endpoint que usa la propia aplicación web de Ludoya, sin clave;
+cuando la asociación contrate el plan Club, se añade el adaptador de la API
+pública (`/public/v1/collection`, cabecera `X-Api-Key`) y el importador no cambia.
+
+**Alternativa descartada.** BGG como fuente primaria: no da imágenes, sus
+términos limitan la descarga y añade un token y un mapeo de nombres que Ludoya
+hace innecesario. Se queda como enriquecimiento opcional, nunca como dependencia.
+
+**Consecuencia.** Dependemos de un endpoint no documentado hasta que llegue el
+plan Club: puede cambiar o cerrarse. Por eso el catálogo vive en nuestra base de
+datos, la importación es manual y el fallo de la fuente no toca el servicio. La
+cortesía es parte del acuerdo: `User-Agent` que nos identifica, una importación
+cuando alguien la pide y ninguna petición desde el tráfico de la aplicación.
+
