@@ -195,7 +195,7 @@ Propiedad `ubuntu:ubuntu`, modo `0600`.
 | `NODE_ENV` | `production` | `production` | — |
 | `DATABASE_PATH` | `/data/ludoteca.db` | igual | Dentro del volumen |
 | `IMAGES_DIR` | `/data/images` | igual | Miniaturas |
-| `DNI_KEY` | `openssl rand -base64 32` | **otra distinta** | AES-256-GCM. Si se pierde, los DNI no se recuperan |
+| `DNI_KEY` | `openssl rand -hex 32` (o `-base64 32`) | **otra distinta** | AES-256-GCM. Si se pierde, los DNI no se recuperan |
 | `SMTP_URL` | `smtps://…` | vacío | Sin correo en staging: el enlace se escribe en el log |
 | `SMTP_FROM` | `ludoteca@mail.floyd303.com` | igual | Subdominio con SPF/DKIM/DMARC |
 | `BGG_TOKEN` | *(vacío hasta que haya token)* | igual | Descarga de miniaturas |
@@ -497,7 +497,7 @@ printf '%s\n' 'una contraseña larga de verdad' | \
 |---|---|---|
 | `ENV_NAME` | Sí | `prod` o `stg`; nombra el contenedor y el proyecto de compose. |
 | `TAG` | Sí | Etiqueta de la imagen. La mueve el wrapper en cada despliegue. |
-| `DNI_KEY` | Sí | 32 bytes en hexadecimal (64 caracteres). Cifra el DNI en la base de datos. Sin ella la aplicación **no arranca**, a propósito. |
+| `DNI_KEY` | Sí | 32 bytes, escritos en hexadecimal (64 caracteres) **o** en base64 (44 caracteres). Cifra el DNI en la base de datos. Sin ella la aplicación **no arranca**, a propósito. |
 | `BASE_URL` | Sí | URL pública del entorno, para los enlaces que salen en correos. |
 | `COOKIE_SECURE` | No | `false` solo para un servidor de pruebas en http. Cualquier otro valor deja la cookie en `Secure`. |
 
@@ -506,6 +506,11 @@ Para generar la clave una vez:
 ```sh
 openssl rand -hex 32
 ```
+
+Las dos formas que produce `openssl` valen: `-hex 32` escribe 64 caracteres y
+`-base64 32` escribe 44. Son los mismos 32 bytes. Lo que se escribió antes con
+`-base64` sigue siendo válido y **no hay que tocarlo**: cambiar la clave deja
+ilegibles los DNI ya cifrados.
 
 Y una advertencia que cuesta cara: **la clave no se cambia después**. Las filas guardadas se escriben con ella; si se cambia, los DNI dejan de poder leerse. Si alguna vez hay que rotarla, es un trabajo aparte, con migración de los datos existentes.
 
