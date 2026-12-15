@@ -24,6 +24,7 @@ coverage:
 
 gate:
 	sh deploy/gate-selftest.sh
+	sh deploy/health-selftest.sh
 
 start:
 	$(NODE) src/bootstrap/server.js
