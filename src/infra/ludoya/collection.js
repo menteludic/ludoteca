@@ -7,9 +7,12 @@
  * Club plan arrives, this file grows a second adapter with the same shape and
  * the importer does not change.
  *
- * The address is built here and nowhere else: the user name is checked, so a
- * value from the command line cannot turn into a different request.
+ * The address is built inside the closure and nowhere else: the user name is
+ * checked before it, so a value from the command line cannot turn into a
+ * different request.
  */
+
+import {Dependencies} from '../../domain/dependencies.js';
 
 /** Host of the service. */
 const HOST = 'https://api.ludoya.com';
@@ -23,6 +26,9 @@ const MAX_PAGE_SIZE = 200;
 const DEFAULT_PAGE_SIZE = MAX_PAGE_SIZE;
 /** A user name: letters, digits, dash and underscore. Nothing else. */
 const USER_NAME = /^[A-Za-z0-9_-]+$/;
+
+/** The dependencies the adapter needs. */
+const NEEDED = ['fetchJson', 'user'];
 
 /**
  * @typedef {object} LudoyaCollectionConfig
@@ -39,7 +45,35 @@ const USER_NAME = /^[A-Za-z0-9_-]+$/;
  *   Frozen source.
  */
 const LudoyaCollection = (config) => {
-  const {fetchJson, user} = requireDependencies(config);
+  const {requireAll} = Dependencies();
+  const {fetchJson, user} = requireAll('LudoyaCollection', NEEDED, config ?? {});
+
+  /**
+   * Tells whether a value can be the name of a user inside the address.
+   *
+   * @param {*} value Anything.
+   * @returns {boolean} True when it is a name and nothing else.
+   */
+  const isUserName = (value) => typeof value === 'string' && USER_NAME.test(value);
+
+  /**
+   * Reads how many games a page carries, refusing a size Ludoya does not accept.
+   *
+   * @param {number | undefined} asked Size the caller asked for.
+   * @returns {number} The size to use.
+   */
+  const pageSizeOf = (asked) => {
+    if (asked === undefined) return DEFAULT_PAGE_SIZE;
+
+    if (!Number.isInteger(asked) || asked < 1 || asked > MAX_PAGE_SIZE) {
+      throw new Error(`LudoyaCollection accepts a page size up to ${MAX_PAGE_SIZE}`);
+    }
+
+    return asked;
+  };
+
+  if (!isUserName(user)) throw new Error('LudoyaCollection needs a user name');
+
   const pageSize = pageSizeOf(config.pageSize);
 
   /**
@@ -64,40 +98,6 @@ const LudoyaCollection = (config) => {
   };
 
   return Object.freeze({fetchPage});
-};
-
-/**
- * Reads how many games a page carries, refusing a size Ludoya does not accept.
- *
- * @param {number | undefined} asked Size the caller asked for.
- * @returns {number} The size to use.
- */
-const pageSizeOf = (asked) => {
-  if (asked === undefined) return DEFAULT_PAGE_SIZE;
-
-  if (!Number.isInteger(asked) || asked < 1 || asked > MAX_PAGE_SIZE) {
-    throw new Error(`LudoyaCollection accepts a page size up to ${MAX_PAGE_SIZE}`);
-  }
-
-  return asked;
-};
-
-/**
- * Stops the construction when a dependency did not arrive, or the user name is
- * not a name.
- *
- * @param {LudoyaCollectionConfig} config What the caller handed in.
- * @returns {LudoyaCollectionConfig} The same configuration.
- */
-const requireDependencies = (config) => {
-  const deps = config ?? {};
-
-  if (deps.fetchJson === undefined) throw new Error('LudoyaCollection needs fetchJson');
-  if (typeof deps.user !== 'string' || !USER_NAME.test(deps.user)) {
-    throw new Error('LudoyaCollection needs a user name');
-  }
-
-  return /** @type {LudoyaCollectionConfig} */ (deps);
 };
 
 export {LudoyaCollection};

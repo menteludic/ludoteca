@@ -8,7 +8,7 @@
 
 import * as R from 'ramda';
 
-import {requireAll} from './dependencies.js';
+import {Dependencies} from './dependencies.js';
 
 /** The dependencies every question needs. */
 const NEEDED = ['passwords', 'utilities'];
@@ -34,6 +34,8 @@ const NEEDED = ['passwords', 'utilities'];
  * @returns {AccountFormShape} Frozen module.
  */
 const AccountForm = (config) => {
+  const {requireAll} = Dependencies();
+
   const {passwords, utilities} = requireAll('AccountForm', NEEDED, config ?? {});
 
   /**

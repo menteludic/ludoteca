@@ -9,7 +9,7 @@
  * and the same instant answer the same thing forever.
  */
 
-import {requireAll} from './dependencies.js';
+import {Dependencies} from './dependencies.js';
 
 /** The dependencies the rules need. */
 const NEEDED = ['time'];
@@ -48,6 +48,8 @@ const WINDOW_MS = WINDOW_MINUTES * MILLIS_PER_MINUTE;
  *   isWithinLimit: (input: {recent: number}) => boolean}} Frozen module.
  */
 const ResetRules = (config) => {
+  const {requireAll} = Dependencies();
+
   const {time} = requireAll('ResetRules', NEEDED, config ?? {});
 
   /**

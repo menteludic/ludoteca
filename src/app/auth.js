@@ -21,7 +21,7 @@
 
 import * as R from 'ramda';
 
-import {requireAll} from '../domain/dependencies.js';
+import {Dependencies} from '../domain/dependencies.js';
 
 /** The dependencies every case of use needs. */
 const NEEDED = ['form', 'webSession', 'users', 'passwords', 'sessions', 'result', 'clock',
@@ -68,6 +68,8 @@ const DECOY_PASSWORD = 'no account behind this address';
  * @returns {AuthShape} Frozen module.
  */
 const Auth = (config) => {
+  const {requireAll} = Dependencies();
+
   const {form, webSession, users, passwords, sessions, result, clock, utilities} = requireAll(
     'Auth', NEEDED, config ?? {},
   );

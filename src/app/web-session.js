@@ -6,7 +6,7 @@
  * rules are not the same, and mixing them would be a silent bug.
  */
 
-import {requireAll} from '../domain/dependencies.js';
+import {Dependencies} from '../domain/dependencies.js';
 
 /** The dependencies every session needs. */
 const NEEDED = ['sessions'];
@@ -34,6 +34,8 @@ const WEB_SESSION_SECONDS = WEB_LIFETIME_DAYS * SECONDS_PER_DAY;
  * @returns {WebSessionShape} Frozen module.
  */
 const WebSession = (config) => {
+  const {requireAll} = Dependencies();
+
   const {sessions} = requireAll('WebSession', NEEDED, config ?? {});
 
   /**

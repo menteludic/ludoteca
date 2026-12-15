@@ -13,7 +13,7 @@
 
 import * as R from 'ramda';
 
-import {requireAll} from '../domain/dependencies.js';
+import {Dependencies} from '../domain/dependencies.js';
 
 /** The dependencies every case of use needs. */
 const NEEDED = ['users', 'dni', 'cipher', 'result', 'clock'];
@@ -49,6 +49,8 @@ const APP_ADMIN = 'app_admin';
  * @returns {ProfileShape} Frozen module.
  */
 const Profile = (config) => {
+  const {requireAll} = Dependencies();
+
   const {users, dni, cipher, result, clock} = requireAll('Profile', NEEDED, config ?? {});
 
   /**

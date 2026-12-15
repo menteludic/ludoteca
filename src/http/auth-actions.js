@@ -10,7 +10,7 @@
  * receives clean values or it does not receive anything.
  */
 
-import {requireAll} from '../domain/dependencies.js';
+import {Dependencies} from '../domain/dependencies.js';
 import {CREATED, FORGOT, NO_CONTENT, OK, PROFILE, RESET, SIGN_IN, SIGN_UP} from './auth-forms.js';
 
 /** The dependencies every action needs. */
@@ -35,6 +35,8 @@ const NEEDED = ['auth', 'profile', 'recovery', 'cookie', 'clock', 'problem', 'me
  * @returns {AuthActionsShape} Frozen module.
  */
 const AuthActions = (config) => {
+  const {requireAll} = Dependencies();
+
   const {auth, profile, recovery, cookie, clock, problem, messages} = requireAll(
     'AuthActions', NEEDED, config ?? {},
   );

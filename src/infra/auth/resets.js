@@ -9,7 +9,7 @@
  * The instant always arrives as a parameter, so a test drives the clock.
  */
 
-import {requireAll} from '../../domain/dependencies.js';
+import {Dependencies} from '../../domain/dependencies.js';
 
 /** The statements, named once so the code reads as what it does. */
 const INSERT_TOKEN = `
@@ -60,7 +60,31 @@ const NEEDED = ['database', 'crypto'];
  * @returns {ResetsShape} Frozen module.
  */
 const Resets = (config) => {
+  const {requireAll} = Dependencies();
+
   const {database, crypto} = requireAll('Resets', NEEDED, config ?? {});
+
+  /**
+   * Reads how many rows a write touched.
+   *
+   * @param {*} result What the statement answered.
+   * @returns {number} The count, as a number.
+   */
+  const changesOf = (result) => Number(result?.changes ?? 0);
+
+  /**
+   * Turns a stored row into the shape the rules read.
+   *
+   * @param {Row} row Row as the driver hands it in.
+   * @returns {import('../../domain/reset-rules.js').ResetRow} The same row, in camelCase.
+   */
+  const toResetRow = (row) => ({
+    id: row.id,
+    userId: row.user_id,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    usedAt: row.used_at ?? null,
+  });
 
   /**
    * Hashes a token the way it is stored.
@@ -152,28 +176,6 @@ const Resets = (config) => {
     draw, create, findByHash, countSince, spend, spendAll, deleteExpired, hashOf, purpose: PURPOSE,
   });
 };
-
-/**
- * Turns a stored row into the shape the rules read.
- *
- * @param {Row} row Row as the driver hands it in.
- * @returns {import('../../domain/reset-rules.js').ResetRow} The same row, in camelCase.
- */
-const toResetRow = (row) => ({
-  id: row.id,
-  userId: row.user_id,
-  createdAt: row.created_at,
-  expiresAt: row.expires_at,
-  usedAt: row.used_at ?? null,
-});
-
-/**
- * Reads how many rows a write touched.
- *
- * @param {*} result What the statement answered.
- * @returns {number} The count, as a number.
- */
-const changesOf = (result) => Number(result?.changes ?? 0);
 
 /**
  * @typedef {object} ResetsShape

@@ -10,7 +10,7 @@
  * source that lies about its total cannot keep the loop going.
  */
 
-import {requireAll} from '../domain/dependencies.js';
+import {Dependencies} from '../domain/dependencies.js';
 
 /** The dependencies the importer needs. */
 const NEEDED = ['source', 'entry'];
@@ -31,6 +31,8 @@ const NEEDED = ['source', 'entry'];
  *   Frozen module.
  */
 const CollectionImport = (config) => {
+  const {requireAll} = Dependencies();
+
   const {source, entry} = requireAll('CollectionImport', NEEDED, config ?? {});
 
   /**

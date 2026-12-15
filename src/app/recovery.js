@@ -14,7 +14,7 @@
 
 import * as R from 'ramda';
 
-import {requireAll} from '../domain/dependencies.js';
+import {Dependencies} from '../domain/dependencies.js';
 
 /** The dependencies every case of use needs. */
 const NEEDED = ['resets', 'rules', 'users', 'passwords', 'mail', 'messages', 'result', 'clock',
@@ -75,6 +75,8 @@ const RESET_PATH = '/reset';
  * @returns {RecoveryShape} Frozen module.
  */
 const Recovery = (config) => {
+  const {requireAll} = Dependencies();
+
   const {resets, rules, users, passwords, mail, messages, result, clock, utilities, baseUrl} =
     requireAll('Recovery', NEEDED, config ?? {});
 
