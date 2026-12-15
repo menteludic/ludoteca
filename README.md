@@ -6,7 +6,24 @@ Pensado para un evento real: 600 juegos, 1.500 asistentes al día, 120 préstamo
 
 ## Estado
 
-**Documentación cerrada (v1.0).** Aún no hay código. El siguiente paso es el esqueleto de la aplicación y las primeras pruebas.
+**En construcción, desplegado.** Hay servicio con `/health`, base de datos con
+migraciones, alta y entrada de personas, perfil con DNI cifrado, sesiones y
+recuperación de contraseña. Faltan roles, eventos, catálogo, préstamo y la
+interfaz. El plan por pasos está en `docs/plan-de-implementacion.md`.
+
+## De dónde salen los datos
+
+El catálogo es la colección de la asociación en **Ludoya**: 644 juegos y sus
+expansiones, con jugadores, duración y fotos. Se importa con un comando, no con
+el tráfico de la aplicación:
+
+```sh
+node src/cli.js import:collection --user menteludic --out data/collection.json
+```
+
+La aplicación nunca consulta a Ludoya mientras sirve una página: si la fuente
+cierra, el servicio sigue igual. La decisión y sus consecuencias están en
+`docs/anexos/a-decisiones-adr.md` (ADR-023).
 
 ## Qué hace
 
