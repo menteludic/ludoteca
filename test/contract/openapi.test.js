@@ -8,6 +8,7 @@ import {Dependencies} from '../../src/domain/dependencies.js';
 import {Problems} from '../../src/domain/problems.js';
 import {App} from '../../src/http/app.js';
 import {AuthRoutes} from '../../src/http/auth-routes.js';
+import {EventRoutes} from '../../src/http/event-routes.js';
 import {Problem} from '../../src/http/problem.js';
 
 /** Methods an operation can be declared with. */
@@ -45,6 +46,19 @@ const stubs = {
  * @returns {{request: (path: string, method?: string) => Promise<Response>}} Request
  *   entry point.
  */
+/** The event use cases, answering what a documented path needs to exist. */
+const eventStubs = {
+  list: () => [],
+  create: () => ({ok: true, value: {id: 'e1'}}),
+  update: () => ({ok: true, value: true}),
+  addSlot: () => ({ok: true, value: {id: 's1'}}),
+  removeSlot: () => ({ok: true, value: true}),
+  close: () => ({ok: true, value: {until: '2026-12-19T14:00:00.000Z'}}),
+  reopen: () => ({ok: true, value: true}),
+  stateAt: () => ({open: null, contenders: 0, needsAttention: false}),
+  publicView: () => ({ok: true, value: {id: 'e1', name: 'Feria', state: 'closed'}}),
+};
+
 const buildApp = () => {
   const {handler} = App({
     clock: {nowMs: () => 0},
@@ -65,6 +79,17 @@ const buildApp = () => {
       },
     },
   });
+
+  EventRoutes({
+    dependencies: Dependencies(),
+    events: eventStubs,
+    users: {rolesOf: () => []},
+    auth: stubs.auth,
+    cookie: stubs.cookie,
+    clock: {nowMs: () => 0, toIso: () => '2026-12-19T11:00:00.000Z'},
+    problem: Problem({problems: Problems(), titles: {404: 'No encontrado', 500: 'Error interno'}}),
+    messages: {problems: {titles: {}, details: {}}},
+  }).mount(handler);
 
   AuthRoutes({
     dependencies: Dependencies(),
