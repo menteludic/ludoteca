@@ -132,3 +132,18 @@ test('the answer depends only on the instant handed in, never on a clock of its 
 test('the module refuses to be built without a calendar', () => {
   assert.throws(() => EventState(/** @type {any} */ ({})), /calendar/);
 });
+
+test('an event asked about without slots is closed, and asking does not throw', () => {
+  assert.equal(slotInCourse(undefined, at('2026-11-28', '10:00')), null);
+  assert.equal(nextSlot(undefined, at('2026-11-28', '10:00')), null);
+  assert.equal(openEventOf(undefined, at('2026-11-28', '10:00')), null);
+});
+
+test('when two events were never stamped with a creation, the lower identifier wins', () => {
+  const shared = slot('s9', at('2026-11-28', '09:00'), at('2026-11-28', '12:00'));
+  const twin = (id) => ({id, startsAt: shared.startsAt, endsAt: shared.endsAt, slots: [shared]});
+
+  const opened = openEventOf([twin('z-event'), twin('a-event')], at('2026-11-28', '10:00'));
+
+  assert.equal(opened && opened.id, 'a-event');
+});

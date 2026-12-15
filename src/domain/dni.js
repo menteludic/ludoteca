@@ -173,10 +173,10 @@ const Dni = () => {
   /**
    * Reads the control letter.
    *
-   * @param {string | null} identifier Normalised identifier.
-   * @returns {string | null} Its last character, or `null` when there is nothing.
+   * @param {string} identifier Normalised identifier.
+   * @returns {string} Its last character.
    */
-  const letterOf = (identifier) => (identifier === null ? null : identifier.slice(-1));
+  const letterOf = (identifier) => identifier.slice(-1);
 
   /**
    * Reads the number the checksum is calculated over.
@@ -195,9 +195,10 @@ const Dni = () => {
    * Reads the letter a number carries.
    *
    * @param {number} number The identifier's number.
-   * @returns {string | null} Its control letter, or `null` when the table is empty.
+   * @returns {string} Its control letter.
    */
-  const controlLetterOf = (number) => CONTROL_LETTERS[number % CONTROL_LETTERS_COUNT] ?? null;
+  const controlLetterOf = (number) =>
+    /** @type {string} */ (CONTROL_LETTERS[number % CONTROL_LETTERS_COUNT]);
 
   /**
    * Tells whether an identifier has the length of every shape.
@@ -211,14 +212,23 @@ const Dni = () => {
   /**
    * Tells whether an identifier carries the letter its own number asks for.
    *
-   * @param {string | null} identifier Normalised identifier.
+   * @param {string} identifier Normalised identifier.
    * @returns {boolean} True when the letter is right.
    */
   const controlsItself = (identifier) => {
-    const number = identifier === null ? null : numberOf(identifier);
+    const number = numberOf(identifier);
 
     return number !== null && controlLetterOf(number) === letterOf(identifier);
   };
+
+  /**
+   * Tells whether a normalised identifier is well formed and carries its letter.
+   *
+   * @param {string | null} identifier Normalised identifier, or nothing.
+   * @returns {boolean} True when it is one a person could hold.
+   */
+  const isWellFormedAndCorrect = (identifier) => isWellFormed(identifier)
+    && controlsItself(/** @type {string} */ (identifier));
 
   /**
    * Tells whether the identifier has a shape and its control letter.
@@ -228,10 +238,7 @@ const Dni = () => {
    *
    * @type {(value: *) => boolean}
    */
-  const isValid = R.cond([
-    [R.pipe(normalise, isWellFormed), R.pipe(normalise, controlsItself)],
-    [R.T, R.always(false)],
-  ]);
+  const isValid = R.pipe(normalise, isWellFormedAndCorrect);
 
   /**
    * Tells whether there is something worth hiding.
@@ -244,12 +251,10 @@ const Dni = () => {
   /**
    * Keeps the last four characters and hides the rest.
    *
-   * @param {string | null} identifier Normalised identifier.
-   * @returns {string} `***123X`, or the bare mask when there is nothing.
+   * @param {string} identifier Normalised identifier with at least nine characters.
+   * @returns {string} `***123X`.
    */
-  const shorten = (identifier) => (identifier === null
-    ? HIDDEN
-    : `${HIDDEN}${identifier.slice(-VISIBLE_CHARACTERS)}`);
+  const shorten = (identifier) => `${HIDDEN}${identifier.slice(-VISIBLE_CHARACTERS)}`;
 
   /**
    * Hides the identifier down to the four characters a person recognises.
@@ -262,10 +267,11 @@ const Dni = () => {
    *
    * @type {(value: *) => string}
    */
-  const mask = R.cond([
-    [R.pipe(normalise, isReadable), R.pipe(normalise, shorten)],
-    [R.T, R.always(HIDDEN)],
-  ]);
+  const mask = (value) => {
+    const identifier = normalise(value);
+
+    return isReadable(identifier) ? shorten(/** @type {string} */ (identifier)) : HIDDEN;
+  };
 
   return Object.freeze({normalise, isValid, mask});
 };

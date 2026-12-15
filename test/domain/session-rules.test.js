@@ -88,3 +88,13 @@ test('a broken row is not usable, and it does not throw', () => {
 test('the module refuses to be built without the utilities', () => {
   assert.throws(() => SessionRules(/** @type {any} */ ({})), /utilities/);
 });
+
+test('a kind that is not even text has no lifetime, and does not throw', () => {
+  assert.equal(rules.lifetimeOf(42), null);
+  assert.equal(rules.lifetimeOf(null), null);
+  assert.equal(rules.lifetimeOf(undefined), null);
+});
+
+test('a session whose kind is not text is not usable', () => {
+  assert.equal(rules.isUsable({row: row({kind: 42}), at: 0}), false);
+});
