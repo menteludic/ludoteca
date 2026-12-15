@@ -185,3 +185,25 @@ datos, la importación es manual y el fallo de la fuente no toca el servicio. La
 cortesía es parte del acuerdo: `User-Agent` que nos identifica, una importación
 cuando alguien la pide y ninguna petición desde el tráfico de la aplicación.
 
+## ADR-024 · Un juego del catálogo se reconoce por su identificador en la fuente
+
+**Contexto.** La colección de Ludoya sirve 700 entradas, pero sólo 678
+identificadores distintos: 22 expansiones llegan dos veces con el mismo `id` y
+el mismo nombre. El catálogo se importa una y otra vez a lo largo de la vida del
+evento, y el alta manual convive con lo importado.
+
+**Decisión.** La identidad de un juego en `games` es `external_id`: la columna
+tiene un índice único parcial (admite `NULL` para los juegos que se den de alta a
+mano, que se identifican por su fila) y la importación es un `upsert`. Repetir la
+importación actualiza los campos que cambiaron y no crea filas nuevas. El nombre
+por el que se busca se guarda normalizado en `search_name`, con índice propio.
+
+**Alternativa descartada.** Emparejar por nombre: dos juegos pueden llamarse
+igual («Catan» y «Catan Junior» no, pero dos ediciones sí) y un cambio de nombre
+en la fuente crearía un duplicado en silencio. El identificador de la fuente es
+el único dato estable.
+
+**Consecuencia.** El catálogo tiene 678 filas y no 700, y las 22 expansiones
+repetidas se cuentan una vez: la asociación no tiene dos copias de esos juegos,
+las tiene listadas dos veces. Si algún día quiere dos copias de verdad, se
+duplica el ejemplar con `copy_label`, no se importa dos veces.

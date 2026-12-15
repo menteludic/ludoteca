@@ -8,15 +8,15 @@
  *   node src/cli.js backup --to /data/backups/pre-<sha>.db [--keep 5]
  *   node src/cli.js create-admin --email <email> --first-name <name>
  *     [--last-name <surname>] [--password <password>]
- *   node src/cli.js import:collection [--user <ludoya-user>] [--out <file.json>]
+ *   node src/cli.js import:collection [--user <ludoya-user>] [--out <file.json>] [--store]
  */
 
 import {randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join} from 'node:path';
 
-import {CollectionImport} from './app/collection-import.js';
 import {Health} from './app/health.js';
+import {ImportCollectionCommand} from './bootstrap/import-collection.js';
 import {CollectionEntry} from './domain/collection-entry.js';
 import {Dependencies} from './domain/dependencies.js';
 import {Utilities} from './domain/utilities.js';
@@ -24,6 +24,7 @@ import {Passwords} from './infra/auth/passwords.js';
 import {Prune} from './infra/files/prune.js';
 import {LudoyaCollection} from './infra/ludoya/collection.js';
 import {Database} from './infra/sqlite/database.js';
+import {Games} from './infra/sqlite/games.js';
 import {Migrations} from './infra/sqlite/migrations.js';
 import {JsDate} from './infra/time/js-date.js';
 
@@ -237,41 +238,47 @@ const fetchJson = async (url) => {
 };
 
 /**
- * Imports the collection of the association into a JSON file the catalogue can
- * read. A one-shot: the app never asks Ludoya for anything while serving.
+ * Opens the catalogue, runs the command and closes it: the file is the only place
+ * that knows where the database lives and how an entry is written.
  *
- * @param {string[]} args Remaining `import:collection` arguments.
+ * @param {string[]} args Arguments of `import:collection`.
  * @returns {Promise<number>} Exit code.
  */
 const importCollection = async (args) => {
-  const user = option(args, '--user') ?? DEFAULT_LUDOYA_USER;
-  const out = option(args, '--out');
-
-  const importer = CollectionImport({
-    dependencies,
-    source: LudoyaCollection({dependencies, fetchJson, user}),
-    entry: CollectionEntry(),
-  });
-
-  const result = await importer.run();
-
-  if (out !== null) {
-    writeFileSync(out, `${JSON.stringify({
-      source: 'ludoya', user, importedAt: clock(), ...result,
-    }, null, INDENT_SPACES)}\n`);
+  if (!args.includes('--store')) {
+    return ImportCollectionCommand({
+      dependencies, sourceOf, entry: CollectionEntry(), catalogue: null,
+      option, clock, log, write: writeFileSync, defaultUser: DEFAULT_LUDOYA_USER,
+      indentSpaces: INDENT_SPACES,
+    }).run(args);
   }
 
-  log({
-    command: 'import:collection',
-    user,
-    total: result.total,
-    entries: result.entries.length,
-    skipped: result.skipped,
-    out: out ?? null,
-  });
+  const database = Database({path: DATABASE_PATH});
 
-  return EXIT_OK;
+  try {
+    Migrations({database, clock}).apply();
+    const command = ImportCollectionCommand({
+      dependencies, sourceOf, entry: CollectionEntry(),
+      catalogue: Games({dependencies, database, newId: () => randomUUID()}),
+      option, clock, log, write: writeFileSync, defaultUser: DEFAULT_LUDOYA_USER,
+      indentSpaces: INDENT_SPACES,
+    });
+
+    // Awaiting keeps the database open: a bare return would close it first.
+    return await command.run(args);
+  } finally {
+    database.close();
+  }
 };
+
+/**
+ * Builds the source of the collection for one user.
+ *
+ * @param {string} user Name of the association in Ludoya.
+ * @returns {{fetchPage: (index: number) => Promise<{total: number, games: object[]}>}}
+ *   The source.
+ */
+const sourceOf = (user) => LudoyaCollection({dependencies, fetchJson, user});
 
 /** @type {Record<string, (args: string[]) => number | Promise<number>>} */
 const COMMANDS = {
