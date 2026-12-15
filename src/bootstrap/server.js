@@ -12,6 +12,9 @@ import {AccountForm} from '../domain/account-form.js';
 import {Auth} from '../app/auth.js';
 import {WebSession} from '../app/web-session.js';
 import {Profile} from '../app/profile.js';
+import {Recovery} from '../app/recovery.js';
+import {ResetRules} from '../domain/reset-rules.js';
+import {Resets} from '../infra/auth/resets.js';
 import {Health} from '../app/health.js';
 import {Dni} from '../domain/dni.js';
 import {Problems} from '../domain/problems.js';
@@ -69,13 +72,17 @@ const dniKey = () => {
   return key;
 };
 
+/** Public address the letters link to. */
+const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4000';
+
 /** The cookie is Secure unless a plain http test server says otherwise. */
 const SECURE_COOKIE = (process.env.COOKIE_SECURE ?? 'true') !== 'false';
 
 /**
  * Reads the interface catalogue once at start-up.
  *
- * @returns {{problems: {titles: Record<string, string>,
+ * @returns {{mail: {reset: {subject: string, body: string}},
+ *   problems: {titles: Record<string, string>,
  *   details: Record<string, string>}}} Messages.
  */
 const readMessages = () => JSON.parse(
@@ -118,6 +125,33 @@ const auth = Auth({
 const profile = Profile({users, dni, cipher, result: Result(), clock: time});
 
 /**
+ * Declares in the log the letter that would leave. There is no provider yet, and
+ * a forgotten password must be visible as what it is instead of looking sent.
+ *
+ * @param {{to: string, subject: string}} letter Letter that would leave.
+ * @returns {void}
+ */
+const noteUndelivered = (letter) => log({
+  event: 'mail.not-sent', to: letter.to, subject: letter.subject,
+});
+
+/** Where a letter would go. */
+const mail = {send: noteUndelivered};
+
+const recovery = Recovery({
+  resets: Resets({database, crypto: {randomBytes, createHash}}),
+  rules: ResetRules({time}),
+  users,
+  passwords,
+  mail,
+  messages,
+  result: Result(),
+  clock: time,
+  utilities,
+  baseUrl: BASE_URL,
+});
+
+/**
  * Schema version applied, or 0 when the database has not been migrated yet.
  *
  * @returns {number} Applied version.
@@ -147,6 +181,7 @@ const {handler} = App({
 AuthRoutes({
   auth,
   profile,
+  recovery,
   cookie: SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE}),
   clock: time,
   problem,

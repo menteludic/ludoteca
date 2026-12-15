@@ -42,7 +42,8 @@ const fakeContext = (request = {}) => {
  * server, a database or a real session.
  *
  * @param {{register?: *, login?: *, session?: *, logout?: *, profile?: *,
- *   updateProfile?: *}} [answers] What the cases of use answer.
+ *   updateProfile?: *, requestReset?: *, resetPassword?: *}} [answers] What the
+ *   cases of use answer.
  * @returns {import('../../src/http/auth-actions.js').AuthActionsShape} The actions.
  */
 const actionsOver = (answers = {}) => AuthActions({
@@ -55,6 +56,10 @@ const actionsOver = (answers = {}) => AuthActions({
   profile: {
     profile: answers.profile ?? (() => ({ok: true, value: {id: 'user-1', dni: '***678Z'}})),
     updateProfile: answers.updateProfile ?? (() => ({ok: true, value: {masked: '***678Z'}})),
+  },
+  recovery: {
+    requestReset: answers.requestReset ?? (() => ({ok: true, value: {sent: true}})),
+    resetPassword: answers.resetPassword ?? (() => ({ok: true, value: {userId: 'user-1'}})),
   },
   cookie: {
     build: (value) => `ludoteca_session=${value.token}; Max-Age=${value.maxAgeSeconds}`,
@@ -200,6 +205,54 @@ test('writing the profile twice with a broken identifier is refused by the case 
   }));
 
   assert.equal(answer.headers['X-Request-Field'], 'dni');
+});
+
+test('asking for a new password answers accepted and reaches the case of use', async () => {
+  let received = null;
+  const actions = actionsOver({requestReset: (input) => {
+    received = input;
+
+    return {ok: true, value: {sent: true}};
+  }});
+
+  const answer = await actions.handleForgotPassword(fakeContext({body: {email: 'ana@example.org'}}));
+
+  assert.equal(answer.status, OK);
+  assert.deepEqual(received, {email: 'ana@example.org', at: 1000});
+});
+
+test('a forgotten-password form without an address is refused in the frontier', async () => {
+  const answer = await actionsOver().handleForgotPassword(fakeContext({body: {}}));
+
+  assert.equal(answer.status, VALIDATION);
+});
+
+test('the new password reaches the case of use with its token', async () => {
+  let received = null;
+  const actions = actionsOver({resetPassword: (input) => {
+    received = input;
+
+    return {ok: true, value: {userId: 'user-1'}};
+  }});
+
+  const answer = await actions.handleResetPassword(fakeContext({
+    body: {token: 'abc', password: 'otra frase larga'},
+  }));
+
+  assert.equal(answer.status, OK);
+  assert.deepEqual(received, {token: 'abc', password: 'otra frase larga', at: 1000});
+});
+
+test('a link that is not one answers the code of the case of use', async () => {
+  const actions = actionsOver({
+    resetPassword: () => ({ok: false, error: {code: 'RESET_TOKEN_INVALID', params: {}}}),
+  });
+
+  const answer = await actions.handleResetPassword(fakeContext({
+    body: {token: 'inventado', password: 'otra frase larga'},
+  }));
+
+  assert.equal(answer.headers['X-Request-Code'], 'RESET_TOKEN_INVALID');
 });
 
 test('the actions refuse to be built without their dependencies', () => {

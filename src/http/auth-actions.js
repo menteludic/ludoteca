@@ -11,15 +11,16 @@
  */
 
 import {requireAll} from '../domain/dependencies.js';
-import {CREATED, NO_CONTENT, OK, PROFILE, SIGN_IN, SIGN_UP} from './auth-forms.js';
+import {CREATED, FORGOT, NO_CONTENT, OK, PROFILE, RESET, SIGN_IN, SIGN_UP} from './auth-forms.js';
 
 /** The dependencies every action needs. */
-const NEEDED = ['auth', 'profile', 'cookie', 'clock', 'problem', 'messages'];
+const NEEDED = ['auth', 'profile', 'recovery', 'cookie', 'clock', 'problem', 'messages'];
 
 /**
  * @typedef {object} AuthActionsConfig
  * @property {import('../app/auth.js').AuthShape} auth The authentication cases.
  * @property {import('../app/profile.js').ProfileShape} profile The profile cases.
+ * @property {import('../app/recovery.js').RecoveryShape} recovery Password recovery.
  * @property {import('./session-cookie.js').SessionCookieShape} cookie The cookie.
  * @property {{nowMs: () => number}} clock The instant, in milliseconds.
  * @property {{build: (code: string, detail: string) => {status: number}}} problem
@@ -34,7 +35,7 @@ const NEEDED = ['auth', 'profile', 'cookie', 'clock', 'problem', 'messages'];
  * @returns {AuthActionsShape} Frozen module.
  */
 const AuthActions = (config) => {
-  const {auth, profile, cookie, clock, problem, messages} = requireAll(
+  const {auth, profile, recovery, cookie, clock, problem, messages} = requireAll(
     'AuthActions', NEEDED, config ?? {},
   );
 
@@ -217,12 +218,43 @@ const AuthActions = (config) => {
       : answerProblem(c, outcome.error.code, outcome.error.params);
   };
 
+  /**
+   * Sends the link that lets a person choose a new password. The answer says the
+   * same whether the address is registered or not.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @returns {Promise<Response>} Accepted.
+   */
+  const handleForgotPassword = async (c) => {
+    const parsed = FORGOT.safeParse(await bodyOf(c));
+
+    if (!parsed.success) return answerValidation(c);
+
+    return answerOutcome(c, recovery.requestReset({...parsed.data, at: clock.nowMs()}), OK);
+  };
+
+  /**
+   * Changes the password with the token the link carried.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @returns {Promise<Response>} The account, or the refusal.
+   */
+  const handleResetPassword = async (c) => {
+    const parsed = RESET.safeParse(await bodyOf(c));
+
+    if (!parsed.success) return answerValidation(c);
+
+    return answerOutcome(c, recovery.resetPassword({...parsed.data, at: clock.nowMs()}), OK);
+  };
+
   return Object.freeze({
     handleSignUp,
     handleSignIn,
     handleSignOut,
     handleReadProfile,
     handleUpdateProfile,
+    handleForgotPassword,
+    handleResetPassword,
   });
 };
 
@@ -233,6 +265,8 @@ const AuthActions = (config) => {
  * @property {(c: import('hono').Context) => Promise<Response>} handleSignOut
  * @property {(c: import('hono').Context) => Promise<Response>} handleReadProfile
  * @property {(c: import('hono').Context) => Promise<Response>} handleUpdateProfile
+ * @property {(c: import('hono').Context) => Promise<Response>} handleForgotPassword
+ * @property {(c: import('hono').Context) => Promise<Response>} handleResetPassword
  */
 
 export {AuthActions};
