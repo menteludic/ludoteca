@@ -83,6 +83,19 @@ export default [
         // building one: they all arrive as dependencies from the edge.
         {selector: "Identifier[name='Date'], Identifier[name='Intl'], Identifier[name='crypto']",
           message: 'Environment globals arrive as dependencies; no rule names them.'},
+        // A factory is a closure: everything it uses arrives in its config. The
+        // edge builds the shared pieces once and passes them down.
+        {selector: "CallExpression[callee.name='Dependencies']",
+          message: 'Dependencies arrive in config; a closure builds nothing of its own.'},
+      ],
+    },
+  },
+  {
+    files: ['src/infra/**/*.js', 'src/http/**/*.js'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        {selector: "CallExpression[callee.name='Dependencies']",
+          message: 'Dependencies arrive in config; a closure builds nothing of its own.'},
       ],
     },
   },

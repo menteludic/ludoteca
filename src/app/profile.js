@@ -13,8 +13,6 @@
 
 import * as R from 'ramda';
 
-import {Dependencies} from '../domain/dependencies.js';
-
 /** The dependencies every case of use needs. */
 const NEEDED = ['users', 'dni', 'cipher', 'result', 'clock'];
 
@@ -25,6 +23,7 @@ const APP_ADMIN = 'app_admin';
 
 /**
  * @typedef {object} ProfileConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../infra/sqlite/users.js').UsersShape} users Account repository.
  * @property {import('../domain/dni.js').DniShape} dni Shape, checksum and mask.
  * @property {import('../infra/crypto/dni-cipher.js').DniCipherShape} cipher Encryption
@@ -49,9 +48,14 @@ const APP_ADMIN = 'app_admin';
  * @returns {ProfileShape} Frozen module.
  */
 const Profile = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {users, dni, cipher, result, clock} = requireAll('Profile', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('Profile needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('Profile', NEEDED, config ?? {});
+  const {users, dni, cipher, result, clock} = deps;
 
   /**
    * Builds a successful outcome.

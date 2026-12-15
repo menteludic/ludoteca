@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import {Dependencies} from '../../src/domain/dependencies.js';
 import {AuthActions} from '../../src/http/auth-actions.js';
+
+const dependencies = Dependencies();
 
 const VALIDATION = 400;
 const UNAUTHENTICATED = 401;
@@ -47,6 +50,7 @@ const fakeContext = (request = {}) => {
  * @returns {import('../../src/http/auth-actions.js').AuthActionsShape} The actions.
  */
 const actionsOver = (answers = {}) => AuthActions({
+  dependencies,
   auth: {
     register: answers.register ?? (() => ({ok: true, value: sessioned})),
     login: answers.login ?? (() => ({ok: true, value: sessioned})),
@@ -257,4 +261,8 @@ test('a link that is not one answers the code of the case of use', async () => {
 
 test('the actions refuse to be built without their dependencies', () => {
   assert.throws(() => AuthActions(), /AuthActions needs/);
+});
+
+test('AuthActions says it needs the dependency checks when they do not arrive', () => {
+  assert.throws(() => AuthActions(), /AuthActions needs dependencies/);
 });

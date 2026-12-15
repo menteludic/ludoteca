@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import yaml from 'js-yaml';
 
+import {Dependencies} from '../../src/domain/dependencies.js';
 import {Problems} from '../../src/domain/problems.js';
 import {App} from '../../src/http/app.js';
 import {AuthRoutes} from '../../src/http/auth-routes.js';
@@ -66,6 +67,7 @@ const buildApp = () => {
   });
 
   AuthRoutes({
+    dependencies: Dependencies(),
     auth: stubs.auth,
     profile: stubs.profile,
     recovery: stubs.recovery,

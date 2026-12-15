@@ -12,8 +12,6 @@
  * different request.
  */
 
-import {Dependencies} from '../../domain/dependencies.js';
-
 /** Host of the service. */
 const HOST = 'https://api.ludoya.com';
 /** Path of the collection of one user, on the endpoint the SPA uses. */
@@ -32,6 +30,7 @@ const NEEDED = ['fetchJson', 'user'];
 
 /**
  * @typedef {object} LudoyaCollectionConfig
+ * @property {import('../../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {(url: string) => Promise<*>} fetchJson Asks for a JSON document.
  * @property {string} user Name of the association in Ludoya.
  * @property {number} [pageSize] Games per page, at most 200.
@@ -45,8 +44,13 @@ const NEEDED = ['fetchJson', 'user'];
  *   Frozen source.
  */
 const LudoyaCollection = (config) => {
-  const {requireAll} = Dependencies();
-  const {fetchJson, user} = requireAll('LudoyaCollection', NEEDED, config ?? {});
+  const {dependencies} = config ?? {};
+
+  if (dependencies === undefined) throw new Error('LudoyaCollection needs dependencies');
+
+  const {requireAll} = dependencies;
+  const deps = requireAll('LudoyaCollection', NEEDED, config ?? {});
+  const {fetchJson, user} = deps;
 
   /**
    * Tells whether a value can be the name of a user inside the address.

@@ -21,8 +21,6 @@
 
 import * as R from 'ramda';
 
-import {Dependencies} from '../domain/dependencies.js';
-
 /** The dependencies every case of use needs. */
 const NEEDED = ['form', 'webSession', 'users', 'passwords', 'sessions', 'result', 'clock',
   'utilities'];
@@ -47,6 +45,7 @@ const DECOY_PASSWORD = 'no account behind this address';
 
 /**
  * @typedef {object} AuthConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../domain/account-form.js').AccountFormShape} form Questions of
  *   the sign up form.
  * @property {import('./web-session.js').WebSessionShape} webSession Life of a browser
@@ -68,11 +67,14 @@ const DECOY_PASSWORD = 'no account behind this address';
  * @returns {AuthShape} Frozen module.
  */
 const Auth = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {form, webSession, users, passwords, sessions, result, clock, utilities} = requireAll(
-    'Auth', NEEDED, config ?? {},
-  );
+  if (dependencies === undefined) throw new Error('Auth needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('Auth', NEEDED, config ?? {});
+  const {form, webSession, users, passwords, sessions, result, clock, utilities} = deps;
 
   /** The hash an unknown email is compared against. Drawn once, at construction. */
   const decoyHash = passwords.hash(DECOY_PASSWORD);

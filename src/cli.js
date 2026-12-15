@@ -18,6 +18,7 @@ import {basename, dirname, join} from 'node:path';
 import {CollectionImport} from './app/collection-import.js';
 import {Health} from './app/health.js';
 import {CollectionEntry} from './domain/collection-entry.js';
+import {Dependencies} from './domain/dependencies.js';
 import {Utilities} from './domain/utilities.js';
 import {Passwords} from './infra/auth/passwords.js';
 import {Prune} from './infra/files/prune.js';
@@ -39,6 +40,9 @@ const ARGV_OFFSET = 2;
 
 /** Collection of the association in Ludoya, when no other one is named. */
 const DEFAULT_LUDOYA_USER = 'menteludic';
+
+/** The checks every factory asks about its dependencies, built once here. */
+const dependencies = Dependencies();
 
 /** Spaces one level of JSON is indented with. */
 const INDENT_SPACES = 2;
@@ -244,7 +248,8 @@ const importCollection = async (args) => {
   const out = option(args, '--out');
 
   const importer = CollectionImport({
-    source: LudoyaCollection({fetchJson, user}),
+    dependencies,
+    source: LudoyaCollection({dependencies, fetchJson, user}),
     entry: CollectionEntry(),
   });
 

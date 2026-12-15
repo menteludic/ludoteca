@@ -10,7 +10,6 @@
  * receives clean values or it does not receive anything.
  */
 
-import {Dependencies} from '../domain/dependencies.js';
 import {CREATED, FORGOT, NO_CONTENT, OK, PROFILE, RESET, SIGN_IN, SIGN_UP} from './auth-forms.js';
 
 /** The dependencies every action needs. */
@@ -18,6 +17,7 @@ const NEEDED = ['auth', 'profile', 'recovery', 'cookie', 'clock', 'problem', 'me
 
 /**
  * @typedef {object} AuthActionsConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../app/auth.js').AuthShape} auth The authentication cases.
  * @property {import('../app/profile.js').ProfileShape} profile The profile cases.
  * @property {import('../app/recovery.js').RecoveryShape} recovery Password recovery.
@@ -35,11 +35,14 @@ const NEEDED = ['auth', 'profile', 'recovery', 'cookie', 'clock', 'problem', 'me
  * @returns {AuthActionsShape} Frozen module.
  */
 const AuthActions = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {auth, profile, recovery, cookie, clock, problem, messages} = requireAll(
-    'AuthActions', NEEDED, config ?? {},
-  );
+  if (dependencies === undefined) throw new Error('AuthActions needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('AuthActions', NEEDED, config ?? {});
+  const {auth, profile, recovery, cookie, clock, problem, messages} = deps;
 
   /**
    * Writes one problem body with the sentence of the catalogue.

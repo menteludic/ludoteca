@@ -10,13 +10,12 @@
  * source that lies about its total cannot keep the loop going.
  */
 
-import {Dependencies} from '../domain/dependencies.js';
-
 /** The dependencies the importer needs. */
 const NEEDED = ['source', 'entry'];
 
 /**
  * @typedef {object} CollectionImportConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {{fetchPage: (index: number) => Promise<{total: number, games: object[]}>}} source
  *   Where the pages come from.
  * @property {import('../domain/collection-entry.js').CollectionEntryShape} entry Reads one
@@ -31,9 +30,14 @@ const NEEDED = ['source', 'entry'];
  *   Frozen module.
  */
 const CollectionImport = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {source, entry} = requireAll('CollectionImport', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('CollectionImport needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('CollectionImport', NEEDED, config ?? {});
+  const {source, entry} = deps;
 
   /**
    * Reads one page and says whether it is the last one.

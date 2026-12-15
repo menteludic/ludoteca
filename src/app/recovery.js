@@ -14,8 +14,6 @@
 
 import * as R from 'ramda';
 
-import {Dependencies} from '../domain/dependencies.js';
-
 /** The dependencies every case of use needs. */
 const NEEDED = ['resets', 'rules', 'users', 'passwords', 'mail', 'messages', 'result', 'clock',
   'utilities', 'baseUrl'];
@@ -25,6 +23,7 @@ const RESET_PATH = '/reset';
 
 /**
  * @typedef {object} RecoveryConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../infra/auth/resets.js').ResetsShape} resets Reset tokens.
  * @property {import('../domain/reset-rules.js').ResetRulesShape} rules Life, use and limit.
  * @property {import('../infra/sqlite/users.js').UsersShape} users Account repository.
@@ -75,10 +74,14 @@ const RESET_PATH = '/reset';
  * @returns {RecoveryShape} Frozen module.
  */
 const Recovery = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {resets, rules, users, passwords, mail, messages, result, clock, utilities, baseUrl} =
-    requireAll('Recovery', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('Recovery needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('Recovery', NEEDED, config ?? {});
+  const {resets, rules, users, passwords, mail, messages, result, clock, utilities, baseUrl} = deps;
 
   /**
    * Builds a successful outcome.

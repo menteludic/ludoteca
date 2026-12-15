@@ -164,3 +164,11 @@ test('the module is frozen and refuses to be built without its dependencies', ()
   assert.equal(Object.isFrozen(auth), true);
   assert.throws(() => Auth(), /Auth needs/);
 });
+
+test('a session asked without a token is not a session, and logging out does not crash', () => {
+  const {auth, close} = coreFixture();
+
+  assert.equal(auth.session({at: 0}).error.code, 'UNAUTHENTICATED');
+  assert.equal(auth.logout({at: 0}).ok, true);
+  close();
+});

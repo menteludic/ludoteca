@@ -127,3 +127,7 @@ test('the module is frozen and refuses to be built without its dependencies', ()
   assert.equal(Object.isFrozen(profile), true);
   assert.throws(() => Profile(), /Profile needs/);
 });
+
+test('Profile says it needs the dependency checks when they do not arrive', () => {
+  assert.throws(() => Profile(), /Profile needs dependencies/);
+});

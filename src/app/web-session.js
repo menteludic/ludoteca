@@ -6,8 +6,6 @@
  * rules are not the same, and mixing them would be a silent bug.
  */
 
-import {Dependencies} from '../domain/dependencies.js';
-
 /** The dependencies every session needs. */
 const NEEDED = ['sessions'];
 
@@ -24,6 +22,7 @@ const WEB_SESSION_SECONDS = WEB_LIFETIME_DAYS * SECONDS_PER_DAY;
 
 /**
  * @typedef {object} WebSessionConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../infra/auth/sessions.js').SessionsShape} sessions Opaque sessions.
  */
 
@@ -34,9 +33,14 @@ const WEB_SESSION_SECONDS = WEB_LIFETIME_DAYS * SECONDS_PER_DAY;
  * @returns {WebSessionShape} Frozen module.
  */
 const WebSession = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {sessions} = requireAll('WebSession', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('WebSession needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('WebSession', NEEDED, config ?? {});
+  const {sessions} = deps;
 
   /**
    * Opens a web session and answers what the interface needs to set the cookie.

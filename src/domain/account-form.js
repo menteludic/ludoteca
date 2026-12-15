@@ -8,13 +8,12 @@
 
 import * as R from 'ramda';
 
-import {Dependencies} from './dependencies.js';
-
 /** The dependencies every question needs. */
 const NEEDED = ['passwords', 'utilities'];
 
 /**
  * @typedef {object} AccountFormConfig
+ * @property {import('./dependencies.js').DependenciesShape} dependencies Checks it needs.
  * @property {import('../infra/auth/passwords.js').PasswordsShape} passwords Password
  *   hash and policy.
  * @property {import('./utilities.js').UtilitiesShape} utilities Predicates.
@@ -34,9 +33,14 @@ const NEEDED = ['passwords', 'utilities'];
  * @returns {AccountFormShape} Frozen module.
  */
 const AccountForm = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {passwords, utilities} = requireAll('AccountForm', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('AccountForm needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('AccountForm', NEEDED, config ?? {});
+  const {passwords, utilities} = deps;
 
   /**
    * Tells whether the address is not one.

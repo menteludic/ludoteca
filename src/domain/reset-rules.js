@@ -9,8 +9,6 @@
  * and the same instant answer the same thing forever.
  */
 
-import {Dependencies} from './dependencies.js';
-
 /** The dependencies the rules need. */
 const NEEDED = ['time'];
 
@@ -40,17 +38,23 @@ const WINDOW_MS = WINDOW_MINUTES * MILLIS_PER_MINUTE;
 /**
  * Builds the reset rules.
  *
- * @param {{time: import('../infra/time/js-date.js').Calendar}} config Calendar,
- *   injected so this file names no global.
+ * @param {{time: import('../infra/time/js-date.js').Calendar,
+ *   dependencies: import('./dependencies.js').DependenciesShape}} config Calendar,
+ *   injected so this file names no global, and the dependency checks.
  * @returns {{expiryOf: (createdAt: string) => string,
  *   windowStartOf: (at: number) => string, windowMs: () => number,
  *   isUsable: (input: {row: ResetRow | null, at: number}) => boolean,
  *   isWithinLimit: (input: {recent: number}) => boolean}} Frozen module.
  */
 const ResetRules = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {time} = requireAll('ResetRules', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('ResetRules needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('ResetRules', NEEDED, config ?? {});
+  const {time} = deps;
 
   /**
    * Reads when a token stops being usable.

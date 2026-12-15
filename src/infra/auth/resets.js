@@ -9,8 +9,6 @@
  * The instant always arrives as a parameter, so a test drives the clock.
  */
 
-import {Dependencies} from '../../domain/dependencies.js';
-
 /** The statements, named once so the code reads as what it does. */
 const INSERT_TOKEN = `
   INSERT INTO email_tokens (id, user_id, token_hash, purpose, expires_at, created_at)
@@ -48,6 +46,7 @@ const NEEDED = ['database', 'crypto'];
 
 /**
  * @typedef {object} ResetsConfig
+ * @property {import('../../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../sqlite/database.js').DatabaseShape} database Open database.
  * @property {{randomBytes: Function, createHash: Function}} crypto Hashing and
  *   randomness, injected.
@@ -60,9 +59,14 @@ const NEEDED = ['database', 'crypto'];
  * @returns {ResetsShape} Frozen module.
  */
 const Resets = (config) => {
-  const {requireAll} = Dependencies();
+  const {dependencies} = config ?? {};
 
-  const {database, crypto} = requireAll('Resets', NEEDED, config ?? {});
+  if (dependencies === undefined) throw new Error('Resets needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('Resets', NEEDED, config ?? {});
+  const {database, crypto} = deps;
 
   /**
    * Reads how many rows a write touched.

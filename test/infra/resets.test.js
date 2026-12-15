@@ -5,10 +5,13 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import test from 'node:test';
 
+import {Dependencies} from '../../src/domain/dependencies.js';
 import {Database} from '../../src/infra/sqlite/database.js';
 import {Migrations} from '../../src/infra/sqlite/migrations.js';
 import {Resets} from '../../src/infra/auth/resets.js';
 import {Users} from '../../src/infra/sqlite/users.js';
+
+const dependencies = Dependencies();
 
 /**
  * Builds the repository over a throwaway database with one account.
@@ -28,7 +31,7 @@ const fixture = () => {
     createdAt: '2026-11-28T08:00:00.000Z',
   });
 
-  const resets = Resets({database, crypto: {randomBytes, createHash}});
+  const resets = Resets({dependencies, database, crypto: {randomBytes, createHash}});
 
   return {resets, users, database, close: () => database.close()};
 };
@@ -129,4 +132,8 @@ test('expired tokens are removed and the live ones are kept', () => {
 
 test('the repository refuses to be built without the table it writes', () => {
   assert.throws(() => Resets(), /Resets needs/);
+});
+
+test('Resets says it needs the dependency checks when they do not arrive', () => {
+  assert.throws(() => Resets(), /Resets needs dependencies/);
 });

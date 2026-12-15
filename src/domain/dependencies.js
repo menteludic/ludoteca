@@ -47,4 +47,11 @@ const Dependencies = () => {
   return Object.freeze({missingIn, requireAll});
 };
 
+/**
+ * @typedef {object} DependenciesShape
+ * @property {(needed: string[], deps: Record<string, *>) => string[]} missingIn
+ * @property {(subject: string, needed: string[], deps: Record<string, *>)
+ *   => Record<string, *>} requireAll
+ */
+
 export {Dependencies};
