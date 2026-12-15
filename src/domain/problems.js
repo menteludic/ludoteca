@@ -35,6 +35,7 @@ const CATALOG = Object.freeze({
   INVALID_CREDENTIALS: Object.freeze({status: 401}),
   UNAUTHENTICATED: Object.freeze({status: 401}),
   VALIDATION: Object.freeze({status: 400}),
+  RESET_TOKEN_INVALID: Object.freeze({status: 400}),
   NOT_FOUND: Object.freeze({status: 404}),
   INTERNAL: Object.freeze({status: 500}),
 });
