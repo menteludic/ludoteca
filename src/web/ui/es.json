@@ -29,7 +29,14 @@
       "UNAUTHENTICATED": "Entra en tu cuenta para continuar.",
       "VALIDATION": "Revisa los datos: hay algo que no encaja.",
       "NOT_FOUND": "Esa dirección no existe.",
-      "INTERNAL": "Algo ha fallado por nuestra parte."
+      "INTERNAL": "Algo ha fallado por nuestra parte.",
+      "RESET_TOKEN_INVALID": "El enlace no es válido o ha caducado. Pide uno nuevo."
+    }
+  },
+  "mail": {
+    "reset": {
+      "subject": "Restablecer la contraseña de la Ludoteca",
+      "body": "Abre este enlace para elegir una contraseña nueva. Caduca en 30 minutos y solo sirve una vez:\n\n{link}\n\nSi no lo has pedido tú, ignora este mensaje: no se ha cambiado nada."
     }
   }
 }

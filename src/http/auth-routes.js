@@ -31,6 +31,8 @@ const AuthRoutes = (config) => {
     app.post('/auth/logout', actions.handleSignOut);
     app.get('/me', actions.handleReadProfile);
     app.patch('/me', actions.handleUpdateProfile);
+    app.post('/auth/forgot', actions.handleForgotPassword);
+    app.post('/auth/reset', actions.handleResetPassword);
 
     return app;
   };

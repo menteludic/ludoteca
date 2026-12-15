@@ -9,6 +9,9 @@ import {AccountForm} from '../../src/domain/account-form.js';
 import {Auth} from '../../src/app/auth.js';
 import {WebSession} from '../../src/app/web-session.js';
 import {Profile} from '../../src/app/profile.js';
+import {Recovery} from '../../src/app/recovery.js';
+import {ResetRules} from '../../src/domain/reset-rules.js';
+import {Resets} from '../../src/infra/auth/resets.js';
 import {Dni} from '../../src/domain/dni.js';
 import {Problems} from '../../src/domain/problems.js';
 import {Result} from '../../src/domain/result.js';
@@ -80,9 +83,23 @@ const fixture = () => {
     messages,
   });
 
+  const recovery = Recovery({
+    resets: Resets({database, crypto: {randomBytes, createHash}}),
+    rules: ResetRules({time: clock}),
+    users,
+    passwords,
+    mail: {send: () => true},
+    messages,
+    result: Result(),
+    clock,
+    utilities,
+    baseUrl: 'https://ludoteca.example',
+  });
+
   AuthRoutes({
     auth,
     profile,
+    recovery,
     cookie: SessionCookie({name: 'ludoteca_session', secure: false}),
     clock,
     problem: Problem({problems, titles: messages.problems.titles}),

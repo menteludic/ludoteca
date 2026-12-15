@@ -28,6 +28,17 @@ const SIGN_IN = z.object({
   password: z.string().min(MIN_FIELD_LENGTH),
 });
 
+/** What the "I forgot my password" form sends. */
+const FORGOT = z.object({
+  email: z.string().min(MIN_EMAIL_LENGTH),
+});
+
+/** What the "new password" form sends. */
+const RESET = z.object({
+  token: z.string().min(MIN_FIELD_LENGTH),
+  password: z.string().min(MIN_FIELD_LENGTH),
+});
+
 /** What the profile form sends. */
 const PROFILE = z.object({
   dni: z.string().min(MIN_FIELD_LENGTH),
@@ -38,4 +49,4 @@ const CREATED = 201;
 const OK = 200;
 const NO_CONTENT = 204;
 
-export {SIGN_UP, SIGN_IN, PROFILE, CREATED, OK, NO_CONTENT};
+export {SIGN_UP, SIGN_IN, PROFILE, FORGOT, RESET, CREATED, OK, NO_CONTENT};

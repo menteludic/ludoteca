@@ -16,6 +16,8 @@ servers:
 tags:
   - name: sistema
     description: Estado del servicio y errores comunes
+  - name: cuentas
+    description: Alta, entrada, perfil y recuperación de contraseña
 paths:
   /health:
     get:
@@ -36,6 +38,64 @@ paths:
                 $ref: '#/components/schemas/Health'
         '503':
           description: El servicio no puede atender todavía
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /auth/forgot:
+    post:
+      operationId: requestPasswordReset
+      tags:
+        - cuentas
+      summary: Pedir un enlace para elegir una contraseña nueva
+      description: |
+        Responde siempre lo mismo, exista o no la cuenta: la forma no sirve para
+        averiguar quién está dado de alta. Como mucho tres peticiones por cuenta
+        y hora; el enlace caduca en treinta minutos y solo sirve una vez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Petición aceptada, con o sin cuenta
+        '400':
+          description: El correo no tiene forma de correo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /auth/reset:
+    post:
+      operationId: resetPassword
+      tags:
+        - cuentas
+      summary: Cambiar la contraseña con el enlace recibido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+                  minLength: 10
+      responses:
+        '200':
+          description: Contraseña cambiada; el enlace queda gastado
+        '400':
+          description: Enlace inválido, caducado o ya usado, o contraseña corta
           content:
             application/problem+json:
               schema:
@@ -64,6 +124,7 @@ components:
         - INVALID_CREDENTIALS
         - UNAUTHENTICATED
         - VALIDATION
+        - RESET_TOKEN_INVALID
         - NOT_FOUND
         - INTERNAL
     Health:

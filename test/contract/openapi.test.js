@@ -6,7 +6,11 @@ import yaml from 'js-yaml';
 
 import {Problems} from '../../src/domain/problems.js';
 import {App} from '../../src/http/app.js';
+import {AuthRoutes} from '../../src/http/auth-routes.js';
 import {Problem} from '../../src/http/problem.js';
+
+/** Methods an operation can be declared with. */
+const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 /**
  * The contract as written, so the tests compare it with the running code.
@@ -15,10 +19,30 @@ import {Problem} from '../../src/http/problem.js';
  */
 const readSpec = () => yaml.load(readFileSync(new URL('../../openapi.yaml', import.meta.url), 'utf8'));
 
+/** Answers that say no, so every documented path is mounted and answers. */
+const stubs = {
+  auth: {
+    register: () => ({ok: false, error: {code: 'VALIDATION', params: {}}}),
+    login: () => ({ok: false, error: {code: 'VALIDATION', params: {}}}),
+    session: () => ({ok: false, error: {code: 'UNAUTHENTICATED', params: {}}}),
+    logout: () => ({ok: true, value: {closed: true}}),
+  },
+  profile: {
+    profile: () => ({ok: false, error: {code: 'NOT_FOUND', params: {}}}),
+    updateProfile: () => ({ok: false, error: {code: 'NOT_FOUND', params: {}}}),
+  },
+  recovery: {
+    requestReset: () => ({ok: true, value: {sent: true}}),
+    resetPassword: () => ({ok: false, error: {code: 'RESET_TOKEN_INVALID', params: {}}}),
+  },
+  cookie: {build: () => 'a=b', read: () => null, clear: () => 'a=; Max-Age=0'},
+};
+
 /**
  * Builds the app with the minimum dependencies the contract needs.
  *
- * @returns {{request: (path: string) => Promise<Response>}} Request entry point.
+ * @returns {{request: (path: string, method?: string) => Promise<Response>}} Request
+ *   entry point.
  */
 const buildApp = () => {
   const {handler} = App({
@@ -41,7 +65,17 @@ const buildApp = () => {
     },
   });
 
-  return {request: (path) => handler.request(path)};
+  AuthRoutes({
+    auth: stubs.auth,
+    profile: stubs.profile,
+    recovery: stubs.recovery,
+    cookie: stubs.cookie,
+    clock: {nowMs: () => 0},
+    problem: Problem({problems: Problems(), titles: {404: 'No encontrado', 500: 'Error interno'}}),
+    messages: {problems: {titles: {}, details: {}}},
+  }).mount(handler);
+
+  return {request: (path, method = 'GET') => handler.request(path, {method})};
 };
 
 test('the contract names its version and its title', () => {
@@ -60,8 +94,14 @@ test('every documented path is served, not answered with the default 404', async
   assert.ok(paths.length > 0, 'the contract documents no path');
 
   for (const path of paths) {
-    const response = await request(path);
-    assert.notEqual(response.status, 404, `${path} is documented but the app does not serve it`);
+    for (const method of METHODS) {
+      if (!(method in /** @type {any} */ (spec.paths[path]))) continue;
+
+      const response = await request(path, method.toUpperCase());
+
+      assert.notEqual(response.status, 404,
+        `${method.toUpperCase()} ${path} is documented but the app does not serve it`);
+    }
   }
 });
 
