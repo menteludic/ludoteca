@@ -89,6 +89,26 @@ const LocalTime = (config) => {
   };
 
   /**
+   * Tells whether a value is a finite number, which `undefined` is not.
+   *
+   * @param {*} value Anything a split produced.
+   * @returns {boolean} True when it can be read as a field of a date.
+   */
+  const isNumber = (value) => Number.isFinite(value);
+
+  /**
+   * Tells whether every piece of a broken-down date is a number.
+   *
+   * The check is `isFinite` and not `isNaN`: a missing piece of `12` is
+   * `undefined`, and `Number.isNaN(undefined)` is false, so a clock time
+   * without minutes went straight to the calendar and threw.
+   *
+   * @param {*[]} pieces Year, month, day, hour and minute as parsed.
+   * @returns {boolean} True when all of them are numbers.
+   */
+  const allAreNumbers = R.all(isNumber);
+
+  /**
    * Turns a date and a time read on the wall into an instant.
    *
    * Two offsets can be in force around a change: the day before and the day
@@ -104,7 +124,7 @@ const LocalTime = (config) => {
   const toInstant = (date, clockTime) => {
     const [year, month, day] = date.split('-').map(Number);
     const [hour, minute] = clockTime.split(':').map(Number);
-    if ([year, month, day, hour, minute].some((value) => Number.isNaN(value))) return null;
+    if (!allAreNumbers([year, month, day, hour, minute])) return null;
 
     const wall = time.fromUtcFields({
       year: /** @type {number} */ (year),

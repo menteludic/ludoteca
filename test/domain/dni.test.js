@@ -38,3 +38,31 @@ test('a mask of something that is not an identifier hides everything', () => {
   assert.equal(mask(null), '***');
   assert.equal(mask('123'), '***');
 });
+
+test('a value that is not text normalises to nothing', () => {
+  assert.equal(normalise(42), null);
+  assert.equal(normalise(undefined), null);
+  assert.equal(normalise({}), null);
+  assert.equal(normalise(['12345678Z']), null);
+});
+
+test('spaces and dashes alone are not an identifier', () => {
+  assert.equal(normalise('   '), null);
+  assert.equal(normalise('--'), null);
+  assert.equal(isValid('   '), false);
+});
+
+test('nine characters that follow no shape are not an identifier', () => {
+  assert.equal(isValid('1234ABCDE'), false);
+  assert.equal(isValid('A2345678Z'), false);
+  assert.equal(mask('1234ABCDE'), '***BCDE');
+});
+
+test('a mask of a short text keeps nothing, even when it has characters', () => {
+  assert.equal(mask('12345678'), '***');
+});
+
+test('a lowercase identifier is the same identifier', () => {
+  assert.equal(isValid('12345678z'), true);
+  assert.equal(mask('12345678z'), '***678Z');
+});

@@ -58,3 +58,9 @@ test('a zone other than Madrid is a matter of configuration, not of code', () =>
 test('the module refuses to be built without a calendar', () => {
   assert.throws(() => LocalTime(/** @type {any} */ ({})), /calendar/);
 });
+
+test('a date or a clock time that is not one answers nothing', () => {
+  assert.equal(madrid.toInstant('no-es-fecha', '12:00'), null);
+  assert.equal(madrid.toInstant('2026-11-28', 'aa:bb'), null);
+  assert.equal(madrid.toInstant('2026-11-28', '12'), null);
+});
