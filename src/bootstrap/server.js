@@ -25,6 +25,7 @@ import {SessionCookie} from '../http/session-cookie.js';
 import {Passwords} from '../infra/auth/passwords.js';
 import {Sessions} from '../infra/auth/sessions.js';
 import {DniCipher} from '../infra/crypto/dni-cipher.js';
+import {KEY_BYTES, keyFrom} from '../infra/crypto/key-material.js';
 import {Database} from '../infra/sqlite/database.js';
 import {Migrations} from '../infra/sqlite/migrations.js';
 import {Users} from '../infra/sqlite/users.js';
@@ -48,7 +49,6 @@ const VERSION = process.env.APP_VERSION ?? 'dev';
 const DATABASE_PATH = process.env.DATABASE_PATH ?? '/data/ludoteca.db';
 
 /** Bytes of the key that encrypts identifiers at rest (SEC-13). */
-const DNI_KEY_BYTES = 32;
 
 /**
  * Reads the key of the identifier from the environment, in hexadecimal.
@@ -60,10 +60,11 @@ const DNI_KEY_BYTES = 32;
  * @returns {Buffer} 32 bytes.
  */
 const dniKey = () => {
-  const key = Buffer.from(process.env.DNI_KEY ?? '', 'hex');
+  const key = keyFrom(process.env.DNI_KEY);
 
-  if (key.length !== DNI_KEY_BYTES) {
-    throw new Error(`DNI_KEY must be ${DNI_KEY_BYTES} bytes in hexadecimal`);
+  if (key === null) {
+    throw new Error(`DNI_KEY must be ${KEY_BYTES} bytes, in hexadecimal (64 characters) `
+      + 'or in base64 (44 characters)');
   }
 
   return key;
