@@ -178,6 +178,25 @@ const MIGRATIONS = [
       CREATE INDEX sessions_expiry ON sessions(expires_at);
     `,
   },
+  {
+    id: 3,
+    name: 'catalogue',
+    sql: `
+      ALTER TABLE games ADD COLUMN external_id TEXT;
+      ALTER TABLE games ADD COLUMN slug TEXT;
+      ALTER TABLE games ADD COLUMN image_url TEXT;
+      ALTER TABLE games ADD COLUMN min_players INTEGER;
+      ALTER TABLE games ADD COLUMN max_players INTEGER;
+      ALTER TABLE games ADD COLUMN min_minutes INTEGER;
+      ALTER TABLE games ADD COLUMN max_minutes INTEGER;
+      ALTER TABLE games ADD COLUMN is_expansion INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE games ADD COLUMN base_external_id TEXT;
+      ALTER TABLE games ADD COLUMN search_name TEXT;
+      CREATE UNIQUE INDEX games_external ON games(external_id)
+        WHERE external_id IS NOT NULL;
+      CREATE INDEX games_search ON games(search_name);
+    `,
+  },
 ];
 
 /**

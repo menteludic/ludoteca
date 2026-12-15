@@ -135,6 +135,22 @@ docker run --rm --network container:manager node:24-alpine \
   node -e 'fetch("http://ludoteca-stg-app:4000/health").then(r => r.text()).then(console.log)'
 ```
 
+### Cargar el catálogo en el servidor
+
+La colección se importa a mano, una vez por cambio, y nunca desde el tráfico de
+la aplicación:
+
+```sh
+docker compose -f /home/ubuntu/docker/ludoteca/prod/compose.yaml \
+  --env-file /home/ubuntu/docker/ludoteca/prod/.env \
+  run --rm -T app node src/cli.js import:collection --store
+```
+
+Escribe en la tabla `games` y se puede repetir sobre la misma colección: los
+juegos se reconocen por su identificador en Ludoya, así que una segunda pasada
+actualiza en vez de duplicar. Esperado: `{"entries":700,"stored":{"inserted":678,
+"updated":0}}` la primera vez y todo `updated` la segunda (ADR-024).
+
 ### El check del despliegue espera al proxy
 
 Al recrear el contenedor, Docker le da otra dirección y Nginx Proxy Manager sigue

@@ -10,6 +10,10 @@
  * source that lies about its total cannot keep the loop going.
  */
 
+/**
+ * @typedef {import('../domain/collection-entry.js').Entry} Entry
+ */
+
 /** The dependencies the importer needs. */
 const NEEDED = ['source', 'entry'];
 
@@ -26,7 +30,7 @@ const NEEDED = ['source', 'entry'];
  * Builds the importer.
  *
  * @param {CollectionImportConfig} config Dependencies, all of them injected.
- * @returns {{run: () => Promise<{total: number, entries: object[], skipped: number}>}}
+ * @returns {{run: () => Promise<{total: number, entries: Entry[], skipped: number}>}}
  *   Frozen module.
  */
 const CollectionImport = (config) => {
@@ -72,10 +76,11 @@ const CollectionImport = (config) => {
    * Turns the raw games into entries, counting the ones that are not games.
    *
    * @param {object[]} raw Everything the source served.
-   * @returns {{entries: object[], skipped: number}} Entries and what was left out.
+   * @returns {{entries: Entry[], skipped: number}} Entries and what was left out.
    */
   const entriesOf = (raw) => {
-    const entries = raw.map((one) => entry.fromLudoya(one)).filter((one) => one !== null);
+    const entries = /** @type {Entry[]} */ (
+      raw.map((one) => entry.fromLudoya(one)).filter((one) => one !== null));
 
     return {entries, skipped: raw.length - entries.length};
   };
@@ -83,7 +88,7 @@ const CollectionImport = (config) => {
   /**
    * Imports the whole collection.
    *
-   * @returns {Promise<{total: number, entries: object[], skipped: number}>} The catalogue.
+   * @returns {Promise<{total: number, entries: Entry[], skipped: number}>} The catalogue.
    */
   const run = async () => {
     const {raw, total} = await readFrom(0, []);

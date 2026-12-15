@@ -18,8 +18,14 @@ expansiones, con jugadores, duración y fotos. Se importa con un comando, no con
 el tráfico de la aplicación:
 
 ```sh
-node src/cli.js import:collection --user menteludic --out data/collection.json
+node src/cli.js import:collection --user menteludic --store
 ```
+
+`--store` escribe el catálogo en la tabla `games`; `--out <fichero>` guarda además
+la copia en JSON. El comando se puede repetir sobre la misma colección: un juego
+se reconoce por su identificador de Ludoya, así que la segunda pasada actualiza
+en vez de duplicar. De las 700 entradas que sirve la asociación quedan 678
+juegos: 22 expansiones vienen repetidas con el mismo identificador (ADR-024).
 
 La aplicación nunca consulta a Ludoya mientras sirve una página: si la fuente
 cierra, el servicio sigue igual. La decisión y sus consecuencias están en
