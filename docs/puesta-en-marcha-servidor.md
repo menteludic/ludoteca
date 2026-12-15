@@ -135,6 +135,22 @@ docker run --rm --network container:manager node:24-alpine \
   node -e 'fetch("http://ludoteca-stg-app:4000/health").then(r => r.text()).then(console.log)'
 ```
 
+### El check del despliegue espera al proxy
+
+Al recrear el contenedor, Docker le da otra dirección y Nginx Proxy Manager sigue
+enviando a la anterior durante unos segundos: la primera petición pública
+contesta `502` aunque la aplicación esté sana y escuchando. Durante una racha de
+despliegues eso dio cuatro runs en rojo con el servicio correcto.
+
+Por eso el check no pregunta una vez: `deploy/health-wait.sh` insiste cada dos
+segundos hasta cuarenta y cinco veces y solo da por bueno el despliegue cuando
+`/health` responde con el SHA que se acaba de desplegar. Su comportamiento se
+prueba en `deploy/health-selftest.sh`, que corre dentro de `make check`.
+
+Si el run sigue en rojo con `still not serving sha-…` en el issue, ya no es
+espera: mira `deploy/logs` de ese paso y el `status` del gate (`ssh … status
+prod`), y comprueba el *Forward Hostname* del proxy como se explica arriba.
+
 **Ojo con el nombre:** tiene que ser el nombre completo del contenedor, `ludoteca-stg-app` y `ludoteca-prod-app`, con el sufijo `-app` y el puerto 4000. Un `set $server "ludoteca-stg";` con el puerto 4001 da 502 con los contenedores perfectamente sanos.
 
 **Y si la prueba directa por HTTP devuelve 301**, no es un fallo: es *Force SSL* redirigiendo. Para saltarse TLS, Cloudflare y el DNS de una vez:
