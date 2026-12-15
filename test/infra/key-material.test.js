@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {keyFrom} from '../../src/infra/crypto/key-material.js';
+import {KeyMaterial} from '../../src/infra/crypto/key-material.js';
+
+const {keyFrom} = KeyMaterial();
 
 /** A key of 32 bytes, written the way `openssl rand -hex 32` writes it. */
 const HEX_KEY = '7f3a9c0d5e1b2846a4c6f80e2b9d1375cd46e08fb1a27953746e8f0a2c5d9b31';
@@ -65,4 +67,11 @@ test('base64 with a trailing character changed is refused, not decoded', () => {
   const tampered = `${BASE64_KEY.slice(0, 42)}${BASE64_KEY.slice(42) === '==' ? '!' : '!'}=`;
 
   assert.equal(keyFrom(tampered), null);
+});
+
+test('the module exposes one operation and cannot be extended from outside', () => {
+  const material = KeyMaterial();
+
+  assert.deepEqual(Object.keys(material), ['keyFrom']);
+  assert.equal(Object.isFrozen(material), true);
 });

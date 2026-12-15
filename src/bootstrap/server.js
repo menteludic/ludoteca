@@ -25,7 +25,7 @@ import {SessionCookie} from '../http/session-cookie.js';
 import {Passwords} from '../infra/auth/passwords.js';
 import {Sessions} from '../infra/auth/sessions.js';
 import {DniCipher} from '../infra/crypto/dni-cipher.js';
-import {KEY_BYTES, keyFrom} from '../infra/crypto/key-material.js';
+import {KeyMaterial} from '../infra/crypto/key-material.js';
 import {Database} from '../infra/sqlite/database.js';
 import {Migrations} from '../infra/sqlite/migrations.js';
 import {Users} from '../infra/sqlite/users.js';
@@ -49,9 +49,14 @@ const VERSION = process.env.APP_VERSION ?? 'dev';
 const DATABASE_PATH = process.env.DATABASE_PATH ?? '/data/ludoteca.db';
 
 /** Bytes of the key that encrypts identifiers at rest (SEC-13). */
+const DNI_KEY_BYTES = 32;
+
+/** Reads the key material of the environment. */
+const keyMaterial = KeyMaterial();
 
 /**
- * Reads the key of the identifier from the environment, in hexadecimal.
+ * Reads the key of the identifier from the environment, in hexadecimal or in
+ * base64.
  *
  * A key that is not there, or does not measure what it has to measure, stops the
  * start up: an application that silently stores identifiers in clear is worse
@@ -60,10 +65,10 @@ const DATABASE_PATH = process.env.DATABASE_PATH ?? '/data/ludoteca.db';
  * @returns {Buffer} 32 bytes.
  */
 const dniKey = () => {
-  const key = keyFrom(process.env.DNI_KEY);
+  const key = keyMaterial.keyFrom(process.env.DNI_KEY);
 
   if (key === null) {
-    throw new Error(`DNI_KEY must be ${KEY_BYTES} bytes, in hexadecimal (64 characters) `
+    throw new Error(`DNI_KEY must be ${DNI_KEY_BYTES} bytes, in hexadecimal (64 characters) `
       + 'or in base64 (44 characters)');
   }
 

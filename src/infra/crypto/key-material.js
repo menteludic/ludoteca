@@ -7,8 +7,9 @@
  * said base64 while the code asked for hexadecimal, so a correct secret stopped
  * the container at start-up. They are the same 32 bytes: read both.
  *
- * Anything that is not exactly 32 bytes is `null`; the caller decides whether
- * that stops the process.
+ * The module exposes one operation and nothing else: `keyFrom`. Anything that is
+ * not exactly 32 bytes is `null`; the caller decides whether that stops the
+ * process.
  */
 
 import * as R from 'ramda';
@@ -23,70 +24,79 @@ const HEX_LENGTH = KEY_BYTES * HEX_CHARS_PER_BYTE;
 const HEX_DIGITS = /^[0-9a-fA-F]+$/;
 
 /**
- * Tells whether a text is a key written in hexadecimal.
+ * Builds the reader of key material.
  *
- * @param {string} text The value as it arrived.
- * @returns {boolean} True when it is 64 hexadecimal characters.
+ * @returns {{keyFrom: (text: *) => Buffer | null}} Frozen module.
  */
-const isHexKey = (text) => text.length === HEX_LENGTH && HEX_DIGITS.test(text);
+const KeyMaterial = () => {
+  /**
+   * Tells whether a text is a key written in hexadecimal.
+   *
+   * @param {string} text The value as it arrived.
+   * @returns {boolean} True when it is 64 hexadecimal characters.
+   */
+  const isHexKey = (text) => text.length === HEX_LENGTH && HEX_DIGITS.test(text);
 
-/**
- * Tells whether a text is a key written in base64.
- *
- * The check decodes and writes it back: a text that does not survive the round
- * trip is not a base64 key, it is a text that happens to decode to 32 bytes.
- *
- * @param {string} text The value as it arrived.
- * @returns {boolean} True when it is 32 bytes of canonical base64.
- */
-const isBase64Key = (text) => {
-  const bytes = Buffer.from(text, 'base64');
+  /**
+   * Tells whether a text is a key written in base64.
+   *
+   * The check decodes and writes it back: a text that does not survive the round
+   * trip is not a base64 key, it is a text that happens to decode to 32 bytes.
+   *
+   * @param {string} text The value as it arrived.
+   * @returns {boolean} True when it is 32 bytes of canonical base64.
+   */
+  const isBase64Key = (text) => {
+    const bytes = Buffer.from(text, 'base64');
 
-  return bytes.length === KEY_BYTES && bytes.toString('base64') === text;
+    return bytes.length === KEY_BYTES && bytes.toString('base64') === text;
+  };
+
+  /**
+   * Reads a key written in hexadecimal.
+   *
+   * @param {string} text 64 hexadecimal characters.
+   * @returns {Buffer} The 32 bytes.
+   */
+  const hexKeyOf = (text) => Buffer.from(text, 'hex');
+
+  /**
+   * Reads a key written in base64.
+   *
+   * @param {string} text 44 characters of base64.
+   * @returns {Buffer} The 32 bytes.
+   */
+  const base64KeyOf = (text) => Buffer.from(text, 'base64');
+
+  /**
+   * Answers that a text is not a key.
+   *
+   * @returns {null} Nothing.
+   */
+  const noKey = () => null;
+
+  /**
+   * Reads the value in the way it is written: hexadecimal, base64, or nothing.
+   */
+  const readKey = R.cond([
+    [isHexKey, hexKeyOf],
+    [isBase64Key, base64KeyOf],
+    [R.T, noKey],
+  ]);
+
+  /**
+   * Reads a key from the way it is written.
+   *
+   * @param {*} text The value as it arrived, whatever it is.
+   * @returns {Buffer | null} The 32 bytes, or `null` when it is not a key.
+   */
+  const keyFrom = (text) => {
+    const value = typeof text === 'string' ? text.trim() : '';
+
+    return readKey(value);
+  };
+
+  return Object.freeze({keyFrom});
 };
 
-/**
- * Reads a key written in hexadecimal.
- *
- * @param {string} text 64 hexadecimal characters.
- * @returns {Buffer} The 32 bytes.
- */
-const hexKeyOf = (text) => Buffer.from(text, 'hex');
-
-/**
- * Reads a key written in base64.
- *
- * @param {string} text 44 characters of base64.
- * @returns {Buffer} The 32 bytes.
- */
-const base64KeyOf = (text) => Buffer.from(text, 'base64');
-
-/**
- * Answers that a text is not a key.
- *
- * @returns {null} Nothing.
- */
-const noKey = () => null;
-
-/**
- * Reads the value in the way it is written: hexadecimal, base64, or nothing.
- */
-const readKey = R.cond([
-  [isHexKey, hexKeyOf],
-  [isBase64Key, base64KeyOf],
-  [R.T, noKey],
-]);
-
-/**
- * Reads a key from the way it is written.
- *
- * @param {*} text The value as it arrived, whatever it is.
- * @returns {Buffer | null} The 32 bytes, or `null` when it is not a key.
- */
-const keyFrom = (text) => {
-  const value = typeof text === 'string' ? text.trim() : '';
-
-  return readKey(value);
-};
-
-export {keyFrom, KEY_BYTES};
+export {KeyMaterial};
