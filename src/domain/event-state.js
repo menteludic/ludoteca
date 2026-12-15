@@ -24,12 +24,7 @@ import * as R from 'ramda';
  *
  * @param {{time: import('../infra/time/js-date.js').Calendar}} config Calendar
  *   used to read instants, so this code names no global.
- * @returns {{isOpen: (facts: OpenFacts) => boolean,
- *   slotInCourse: (slots: Slot[], at: Instant) => Slot | null,
- *   nextSlot: (slots: Slot[], at: Instant) => Slot | null,
- *   openEventOf: (events: EventWithSlots[], at: Instant) => EventWithSlots | null,
- *   slotsOverlap: (a: Slot, b: Slot) => boolean,
- *   slotFits: (event: EventRow, candidate: Slot) => boolean}} Frozen module.
+ * @returns {EventStateShape} Frozen module.
  */
 const EventState = (config) => {
   if (config === undefined || config.time === undefined) {
@@ -269,6 +264,16 @@ const EventState = (config) => {
 
 /**
  * @typedef {EventRow & {slots: Slot[]}} EventWithSlots
+ */
+
+/**
+ * @typedef {object} EventStateShape
+ * @property {(facts: OpenFacts) => boolean} isOpen
+ * @property {(slots: Slot[], at: Instant) => Slot | null} slotInCourse
+ * @property {(slots: Slot[], at: Instant) => Slot | null} nextSlot
+ * @property {(events: EventWithSlots[], at: Instant) => EventWithSlots | null} openEventOf
+ * @property {(a: Slot, b: Slot) => boolean} slotsOverlap
+ * @property {(event: EventRow, candidate: Slot) => boolean} slotFits
  */
 
 /**

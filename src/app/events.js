@@ -1,0 +1,213 @@
+/**
+ * What an organizer does with an event (RF-301..RF-310).
+ *
+ * The rules live in `domain/event-config.js` and `domain/event-state.js`; this
+ * file only decides the order in which they are asked and turns the answer into
+ * one of the two outcomes the routes know: a value or a code from the catalogue.
+ *
+ * The public view is built here and not in the route, because it is a decision:
+ * the page anybody can open carries the name, the description, the instructions
+ * and whether it is open — and nothing else. The panel limits, the blocking time
+ * and who created it stay behind the session.
+ */
+
+/** The dependencies the use cases need. */
+const NEEDED = ['events', 'config', 'state', 'result', 'clock'];
+
+/**
+ * @typedef {object} EventsUseConfig
+ * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
+ * @property {import('../infra/sqlite/events.js').EventsShape} events Repository.
+ * @property {import('../domain/event-config.js').EventConfigShape} config Rules of a draft.
+ * @property {import('../domain/event-state.js').EventStateShape} state When it is open.
+ * @property {import('../domain/result.js').ResultShape} result Value or code.
+ * @property {() => string} clock Current instant, ISO.
+ */
+
+/**
+ * Builds the use cases.
+ *
+ * @param {EventsUseConfig} config Dependencies, all of them injected.
+ * @returns {EventsUseShape} Frozen module.
+ */
+const Events = (config) => {
+  const {dependencies} = config ?? {};
+
+  if (dependencies === undefined) throw new Error('Events needs dependencies');
+
+  const {requireAll} = dependencies;
+
+  const deps = requireAll('Events', NEEDED, config ?? {});
+  const {events, config: rules, state, result, clock} = deps;
+  const {ok, fail} = result;
+
+  /**
+   * Answers the name of the field a draft is refused for, or creates it.
+   *
+   * @param {object} draft Fields of the event.
+   * @param {string | null} createdBy Account that writes it.
+   * @returns {Outcome} The identifier or the refusal.
+   */
+  const create = (draft, createdBy = null) => {
+    const refused = rules.refuseOf(draft);
+
+    if (refused !== null) return fail('VALIDATION', {field: refused});
+
+    return ok({id: events.create({...draft, createdBy}, clock())});
+  };
+
+  /**
+   * Rewrites an event, if its draft passes and it is there.
+   *
+   * @param {string} id Event identifier.
+   * @param {object} draft Fields of the event.
+   * @returns {Outcome} True, or the reason.
+   */
+  const update = (id, draft) => {
+    const refused = rules.refuseOf(draft);
+
+    if (refused !== null) return fail('VALIDATION', {field: refused});
+
+    return events.update(id, draft) ? ok(true) : fail('NOT_FOUND');
+  };
+
+  /**
+   * Adds a window to an event, if it fits and does not overlap another.
+   *
+   * @param {string} eventId Event identifier.
+   * @param {{startsAt: string, endsAt: string}} slot The window.
+   * @returns {Outcome} Its identifier, or the reason.
+   */
+  const addSlot = (eventId, slot) => {
+    const event = events.findById(eventId);
+
+    if (event === null) return fail('NOT_FOUND');
+
+    const refused = rules.slotRefusal(event, event.slots, slot);
+
+    if (refused !== null) return fail('VALIDATION', {field: refused});
+
+    return ok({id: events.addSlot(eventId, slot)});
+  };
+
+  /**
+   * Takes a window out of an event.
+   *
+   * The event is asked first so a slot of another event cannot be removed by
+   * naming it: the pair has to exist.
+   *
+   * @param {string} eventId Event identifier.
+   * @param {string} slotId Slot identifier.
+   * @returns {Outcome} True, or `NOT_FOUND`.
+   */
+  const removeSlot = (eventId, slotId) => {
+    const event = events.findById(eventId);
+
+    if (event === null || !event.slots.some(
+      (/** @type {{id: string}} */ slot) => slot.id === slotId)) {
+      return fail('NOT_FOUND');
+    }
+
+    return events.removeSlot(slotId) ? ok(true) : fail('NOT_FOUND');
+  };
+
+  /**
+   * Closes an event by hand until the end of the slot in course (RN-22).
+   *
+   * With no slot in course there is nothing to close: the event is already
+   * closed, and saying so is more useful than writing a date nobody reads.
+   *
+   * @param {string} eventId Event identifier.
+   * @param {string} at Instant of the close.
+   * @returns {Outcome} Until when it is closed, or the reason.
+   */
+  const close = (eventId, at) => {
+    const event = events.findById(eventId);
+
+    if (event === null) return fail('NOT_FOUND');
+
+    const slot = state.slotInCourse(event.slots, at);
+
+    if (slot === null) return fail('EVENT_CLOSED');
+
+    return events.closeUntil(eventId, slot.endsAt) ? ok({until: slot.endsAt}) : fail('NOT_FOUND');
+  };
+
+  /**
+   * Lifts a manual close before its time.
+   *
+   * @param {string} eventId Event identifier.
+   * @returns {Outcome} True, or `NOT_FOUND`.
+   */
+  const reopen = (eventId) => (events.reopen(eventId) ? ok(true) : fail('NOT_FOUND'));
+
+  /**
+   * Says which event is open at an instant, and whether more than one wanted to
+   * be (RF-305): the rule keeps one, and somebody has to be told about the other.
+   *
+   * @param {string} at Instant to look at.
+   * @returns {{open: object | null, contenders: number, needsAttention: boolean}} State.
+   */
+  const stateAt = (at) => {
+    const all = events.all();
+    const open = state.openEventOf(all, at);
+    const contenders = all.filter((/** @type {Event} */ event) => state.isOpen({
+      event, slots: event.slots, at,
+    })).length;
+
+    return {open, contenders, needsAttention: contenders > 1};
+  };
+
+  /**
+   * Builds what the page without a session shows (RF-307).
+   *
+   * @param {string} eventId Event identifier.
+   * @param {string} at Instant the page is asked at.
+   * @returns {Outcome} The public view, or `NOT_FOUND`.
+   */
+  const publicView = (eventId, at) => {
+    const event = events.findById(eventId);
+
+    if (event === null) return fail('NOT_FOUND');
+
+    const isOpen = state.isOpen({event, slots: event.slots, at});
+
+    return ok({
+      id: event.id,
+      name: event.name,
+      description: event.description,
+      instructions: event.instructions,
+      privacyPolicy: event.privacyPolicy,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      timezone: event.timezone,
+      state: isOpen ? 'open' : 'closed',
+      nextSlot: state.nextSlot(event.slots, at),
+    });
+  };
+
+  return Object.freeze({create, update, addSlot, removeSlot, close, reopen, stateAt, publicView});
+};
+
+/**
+ * @typedef {import('../infra/sqlite/events.js').Event} Event
+ */
+
+/**
+ * @typedef {import('../domain/result.js').Outcome} Outcome
+ */
+
+/**
+ * @typedef {object} EventsUseShape
+ * @property {(draft: object, createdBy?: string | null) => Outcome} create
+ * @property {(id: string, draft: object) => Outcome} update
+ * @property {(eventId: string, slot: {startsAt: string, endsAt: string}) => Outcome} addSlot
+ * @property {(eventId: string, slotId: string) => Outcome} removeSlot
+ * @property {(eventId: string, at: string) => Outcome} close
+ * @property {(eventId: string) => Outcome} reopen
+ * @property {(at: string) => {open: object | null, contenders: number,
+ *   needsAttention: boolean}} stateAt
+ * @property {(eventId: string, at: string) => Outcome} publicView
+ */
+
+export {Events};
