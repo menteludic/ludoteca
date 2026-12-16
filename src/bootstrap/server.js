@@ -25,6 +25,10 @@ import {Utilities} from '../domain/utilities.js';
 import {App} from '../http/app.js';
 import {AuthRoutes} from '../http/auth-routes.js';
 import {EventRoutes} from '../http/event-routes.js';
+import {EventPage} from '../web/event-page.js';
+import {PageTemplate} from '../web/page-template.js';
+import {Html} from '../web/html.js';
+import {InstantText} from '../web/instant-text.js';
 import {Dependencies} from '../domain/dependencies.js';
 import {EventConfig} from '../domain/event-config.js';
 import {EventState} from '../domain/event-state.js';
@@ -99,6 +103,13 @@ const SECURE_COOKIE = (process.env.COOKIE_SECURE ?? 'true') !== 'false';
  * @returns {{mail: {reset: {subject: string, body: string}},
  *   problems: {titles: Record<string, string>,
  *   details: Record<string, string>}}} Messages.
+ */
+/**
+ * Reads the catalogue of texts the screens and the letters use.
+ *
+ * @returns {{problems: {titles: Record<string, string>, details: Record<string, string>},
+ *   mail: {reset: {subject: string, body: string}},
+ *   web: {event: Record<string, string>, common: Record<string, string>}}} The texts.
  */
 const readMessages = () => JSON.parse(
   readFileSync(new URL('../web/ui/es.json', import.meta.url), 'utf8'),
@@ -226,9 +237,14 @@ AuthRoutes({
   messages,
 }).mount(handler);
 
+const instantText = InstantText({time});
+
 EventRoutes({
   dependencies,
   events,
+  page: EventPage({html: Html(), messages}),
+  template: PageTemplate({html: Html()}),
+  timeText: instantText.textOf,
   users,
   auth,
   cookie: sessionCookie,

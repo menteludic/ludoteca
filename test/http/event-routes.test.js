@@ -13,6 +13,9 @@ import {Problems} from '../../src/domain/problems.js';
 import {Result} from '../../src/domain/result.js';
 import {EventRoutes} from '../../src/http/event-routes.js';
 import {Problem} from '../../src/http/problem.js';
+import {EventPage} from '../../src/web/event-page.js';
+import {Html} from '../../src/web/html.js';
+import {PageTemplate} from '../../src/web/page-template.js';
 import {Database} from '../../src/infra/sqlite/database.js';
 import {Events as EventsTable} from '../../src/infra/sqlite/events.js';
 import {Migrations} from '../../src/infra/sqlite/migrations.js';
@@ -94,7 +97,26 @@ const fixture = (roles = ['event_admin'], at = NOW) => {
     cookie: {read: (header) => (header?.includes('ludoteca_session=good') ? 'good' : null)},
     clock: {nowMs: () => time.toMs(at), toIso: time.toIso},
     problem: Problem({problems, titles: messages.problems.titles}),
-    messages,
+    messages: {...messages, web: {
+      event: {
+        open: 'Abierto ahora', closed: 'Cerrado', nextSlot: 'Próxima franja',
+        noSlot: 'No hay franjas.', instructions: 'Qué hacer', privacy: 'Tus datos',
+        title: 'Ludoteca · {name}', when: 'Del {from} al {to}',
+        closedNote: 'Vuelve pronto.',
+      },
+      common: {skipToContent: 'Saltar'},
+    }},
+    template: PageTemplate({html: Html()}),
+    page: EventPage({html: Html(), messages: {web: {
+      event: {
+        open: 'Abierto ahora', closed: 'Cerrado', nextSlot: 'Próxima franja',
+        noSlot: 'No hay franjas.', instructions: 'Qué hacer', privacy: 'Tus datos',
+        title: 'Ludoteca · {name}', when: 'Del {from} al {to}',
+        closedNote: 'Vuelve pronto.',
+      },
+      common: {skipToContent: 'Saltar'},
+    }}}),
+    timeText: (iso) => iso,
   }).mount(app);
 
   return {app, close: () => database.close()};
@@ -327,5 +349,35 @@ test('every administration route answers 401 without a session', async () => {
     assert.equal(response.status, 401, `${method} ${path}`);
   }
 
+  close();
+});
+
+test('a browser asking for the page gets HTML, not JSON (RF-307)', async () => {
+  const {app, close} = fixture();
+  await asAdmin(app, '/events', {method: 'POST', body: JSON.stringify(DRAFT)});
+  await asAdmin(app, '/events/id-1/slots', {
+    method: 'POST',
+    body: JSON.stringify({startsAt: '2026-12-19T10:00:00.000Z',
+      endsAt: '2026-12-19T14:00:00.000Z'}),
+  });
+
+  const response = await app.request('/events/id-1', {headers: {accept: 'text/html'}});
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /text\/html/);
+  assert.match(html, /<!doctype html>/);
+  assert.match(html, /Feria del juego 2026/);
+  assert.match(html, /Abierto ahora/);
+  close();
+});
+
+test('the same address without a browser still answers the data', async () => {
+  const {app, close} = fixture();
+  await asAdmin(app, '/events', {method: 'POST', body: JSON.stringify(DRAFT)});
+
+  const response = await app.request('/events/id-1', {headers: {accept: 'application/json'}});
+
+  assert.match(response.headers.get('content-type') ?? '', /application\/json/);
   close();
 });

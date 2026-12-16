@@ -12,7 +12,7 @@
 const ADMIN_ROLES = ['event_admin', 'app_admin'];
 
 /** The dependencies the guard needs. */
-const NEEDED = ['users', 'auth', 'cookie', 'clock', 'problem', 'messages'];
+const NEEDED = ['users', 'auth', 'cookie', 'clock', 'problem', 'messages', 'timeText'];
 
 /**
  * @typedef {object} EventGuardConfig
@@ -24,6 +24,7 @@ const NEEDED = ['users', 'auth', 'cookie', 'clock', 'problem', 'messages'];
  * @property {{nowMs: () => number, toIso: (ms: number) => string}} clock Instants.
  * @property {{build: (code: string, detail: string) => object}} problem Problem body.
  * @property {{problems: {details: Record<string, string>}}} messages Texts.
+ * @property {(iso: string, zone: string) => string} timeText Writes an instant.
  */
 
 /**
@@ -40,7 +41,7 @@ const EventGuard = (config) => {
   const {requireAll} = dependencies;
 
   const deps = requireAll('EventGuard', NEEDED, config ?? {});
-  const {users, auth, cookie, clock, problem, messages} = deps;
+  const {users, auth, cookie, clock, problem, messages, timeText} = deps;
 
   /**
    * Writes one problem body with the sentence of the catalogue.
@@ -130,7 +131,7 @@ const EventGuard = (config) => {
   const instant = () => clock.toIso(clock.nowMs());
 
   return Object.freeze({answerProblem, answerOutcome, bodyOf, adminOf, hasUser, answerSchema,
-    instant});
+    instant, timeText});
 };
 
 /**
@@ -144,6 +145,7 @@ const EventGuard = (config) => {
  * @property {(c: *, parsed: {error: {issues: Array<{path: Array<string | number>}>}})
  *   => Response} answerSchema
  * @property {() => string} instant
+ * @property {(iso: string, zone: string) => string} timeText
  */
 
 export {EventGuard};

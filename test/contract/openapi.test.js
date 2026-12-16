@@ -87,6 +87,9 @@ const buildApp = () => {
     auth: stubs.auth,
     cookie: stubs.cookie,
     clock: {nowMs: () => 0, toIso: () => '2026-12-19T11:00:00.000Z'},
+    timeText: (iso) => iso,
+    page: {title: () => 'x', body: () => []},
+    template: {render: () => '<!doctype html><p>x</p>'},
     problem: Problem({problems: Problems(), titles: {404: 'No encontrado', 500: 'Error interno'}}),
     messages: {problems: {titles: {}, details: {}}},
   }).mount(handler);

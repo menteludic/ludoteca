@@ -207,3 +207,39 @@ el único dato estable.
 repetidas se cuentan una vez: la asociación no tiene dos copias de esos juegos,
 las tiene listadas dos veces. Si algún día quiere dos copias de verdad, se
 duplica el ejemplar con `copy_label`, no se importa dos veces.
+
+## ADR-025 · Las páginas se construyen en tres piezas: datos, cuerpo y plantilla
+
+**Contexto.** El capítulo 16 fija snabbdom para la interfaz. La primera página
+pública salió con el CSS, el `head` y el cuerpo del evento en un solo módulo, y
+Roberto señaló el acoplamiento: el estilo y el documento no son cosa del evento.
+
+**Decisión.** La cadena es `EventData → EventPageHtml → PageTemplateHtml →
+toHtml → bytes`, cada paso en su módulo:
+
+| Pieza | Módulo | Qué sabe | Qué devuelve |
+|---|---|---|---|
+| Datos | `src/app/events.js` | El evento y su estado | `publicView`, con las horas ya escritas |
+| Cuerpo | `src/web/event-page.js` | Qué se cuenta de un evento | `{title, body}`: `vnode`s y el título de la pestaña |
+| Plantilla | `src/web/page-template.js` | `lang`, `charset`, `viewport`, la hoja de estilos | El documento, como texto |
+| Constructor | `src/web/html.js` | Nada de páginas | `h` y `toHtml` |
+
+El CSS vive en la plantilla porque es una hoja de la aplicación, no del evento.
+`h` se importa de `snabbdom/build/h.js`, no del índice del paquete: el índice
+carga los módulos de DOM (`style.js` lee `window`) y revienta en el servidor. El
+escape lo pone snabbdom, así que un nombre con `<` sale como texto sin que nadie
+tenga que acordarse.
+
+**Trampa comprobada.** El serializador escapa el texto de *todos* los nodos,
+`<style>` incluido: un selector `[data-open="true"]` llegaba al navegador como
+`[data-open=&quot;true&quot;]` y no casaba con nada — la página se servía sin
+estilos y sin un error. La hoja no lleva comillas (ni en selectores de atributo
+ni en `font-family`) y una prueba comprueba que el `<style>` no trae entidades.
+
+**Alternativa descartada.** Plantillas de cadena con un `escape()` propio: menos
+dependencias, pero dos formas de construir interfaz y un escape que se puede
+olvidar. Y meter la hoja de estilos dentro del módulo de la vista: ata el estilo
+de toda la aplicación a una pantalla.
+
+**Consecuencia.** `src/web/` depende de `snabbdom` y `snabbdom-to-html`. Una
+pantalla nueva escribe su cuerpo y su título; el documento lo pone la plantilla.
