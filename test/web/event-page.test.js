@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {EventPage} from '../../src/web/event-page.js';
 import {Html} from '../../src/web/html.js';
+import {PageTemplate} from '../../src/web/page-template.js';
 
 /** The sentences of the catalogue the page paints. */
 const messages = {
@@ -22,7 +23,12 @@ const messages = {
   },
 };
 
-const {render} = EventPage({html: Html(), messages});
+const html = Html();
+const page = EventPage({html, messages});
+const {render: wrap} = PageTemplate({html});
+
+/** The document the browser receives: body and title through the template. */
+const render = (view) => wrap({title: page.title(view), body: page.body(view)});
 
 /** What the public view hands to the page. */
 const viewOf = (over) => ({
@@ -125,10 +131,10 @@ test('a page whose catalogue has lost a sentence still renders', () => {
     messages: {web: {event: {}, common: {skipToContent: 'Saltar'}}},
   });
 
-  const html = bare.render(viewOf({}));
+  const written = wrap({title: bare.title(viewOf({})), body: bare.body(viewOf({}))});
 
-  assert.match(html, /<h1>Feria del juego<\/h1>/);
-  assert.match(html, /data-open="true"/);
+  assert.match(written, /<h1>Feria del juego<\/h1>/);
+  assert.match(written, /data-open="true"/);
 });
 
 test('a closed event with no slot still says both things', () => {
@@ -141,4 +147,23 @@ test('a closed event with no slot still says both things', () => {
 
 test('the module refuses to be built without its texts', () => {
   assert.throws(() => EventPage(/** @type {any} */ ({})), /needs the html helpers/);
+});
+
+test('the body is nodes, not a document: the template owns the shell', () => {
+  const written = html.toHtml(html.h('div', page.body(viewOf({}))));
+
+  assert.equal(written.includes('<html'), false);
+  assert.equal(written.includes('<!doctype'), false);
+  assert.match(written, /<main id="contenido">/);
+});
+
+test('the title of the tab comes from the event, through the catalogue', () => {
+  assert.equal(page.title(viewOf({name: 'Feria del juego'})), 'Ludoteca · Feria del juego');
+});
+
+test('the sheet of styles is written by the template, once, for any body', () => {
+  const document = wrap({title: 'x', body: html.h('p', 'Hola')});
+
+  assert.match(document, /<style>/);
+  assert.equal((document.match(/<style>/g) ?? []).length, 1);
 });

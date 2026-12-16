@@ -15,6 +15,7 @@ import {EventRoutes} from '../../src/http/event-routes.js';
 import {Problem} from '../../src/http/problem.js';
 import {EventPage} from '../../src/web/event-page.js';
 import {Html} from '../../src/web/html.js';
+import {PageTemplate} from '../../src/web/page-template.js';
 import {Database} from '../../src/infra/sqlite/database.js';
 import {Events as EventsTable} from '../../src/infra/sqlite/events.js';
 import {Migrations} from '../../src/infra/sqlite/migrations.js';
@@ -105,6 +106,7 @@ const fixture = (roles = ['event_admin'], at = NOW) => {
       },
       common: {skipToContent: 'Saltar'},
     }},
+    template: PageTemplate({html: Html()}),
     page: EventPage({html: Html(), messages: {web: {
       event: {
         open: 'Abierto ahora', closed: 'Cerrado', nextSlot: 'Próxima franja',

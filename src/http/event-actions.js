@@ -37,14 +37,17 @@ const DRAFT = z.object({
 const SLOT = z.object({startsAt: z.string(), endsAt: z.string()});
 
 /** The dependencies the handlers need. */
-const NEEDED = ['events', 'guard', 'page'];
+const NEEDED = ['events', 'guard', 'page', 'template'];
 
 /**
  * @typedef {object} EventActionsConfig
  * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../app/events.js').EventsUseShape} events Use cases.
  * @property {import('./event-guard.js').EventGuardShape} guard Session, role and answers.
- * @property {{render: (view: *) => string}} page Public page of an event.
+ * @property {{title: (view: *) => string, body: (view: *) => *}} page Body and title
+ *   of the public page of an event.
+ * @property {{render: (parts: {title: string, body: *}) => string}} template The
+ *   document around any page.
  */
 
 /**
@@ -69,7 +72,7 @@ const EventActions = (config) => {
   const {requireAll} = dependencies;
 
   const deps = requireAll('EventActions', NEEDED, config ?? {});
-  const {events, guard, page} = deps;
+  const {events, guard, page, template} = deps;
 
   /**
    * Answers why there is nobody behind the request, when there is nobody.
@@ -265,7 +268,11 @@ const EventActions = (config) => {
     const view = /** @type {*} */ (outcome.value);
 
     // A browser asks for HTML, and that is the page over the poster (RF-307).
-    if (wantsHtml(c)) return c.html(page.render(withTimes(view, guard)));
+    if (wantsHtml(c)) {
+      const written = withTimes(view, guard);
+
+      return c.html(template.render({title: page.title(written), body: page.body(written)}));
+    }
 
     return c.json({event: view}, /** @type {any} */ (OK_STATUS));
   };

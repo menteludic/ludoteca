@@ -26,6 +26,7 @@ import {App} from '../http/app.js';
 import {AuthRoutes} from '../http/auth-routes.js';
 import {EventRoutes} from '../http/event-routes.js';
 import {EventPage} from '../web/event-page.js';
+import {PageTemplate} from '../web/page-template.js';
 import {Html} from '../web/html.js';
 import {InstantText} from '../web/instant-text.js';
 import {Dependencies} from '../domain/dependencies.js';
@@ -242,6 +243,7 @@ EventRoutes({
   dependencies,
   events,
   page: EventPage({html: Html(), messages}),
+  template: PageTemplate({html: Html()}),
   timeText: instantText.textOf,
   users,
   auth,
