@@ -37,13 +37,14 @@ const DRAFT = z.object({
 const SLOT = z.object({startsAt: z.string(), endsAt: z.string()});
 
 /** The dependencies the handlers need. */
-const NEEDED = ['events', 'guard'];
+const NEEDED = ['events', 'guard', 'page'];
 
 /**
  * @typedef {object} EventActionsConfig
  * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../app/events.js').EventsUseShape} events Use cases.
  * @property {import('./event-guard.js').EventGuardShape} guard Session, role and answers.
+ * @property {{render: (view: *) => string}} page Public page of an event.
  */
 
 /**
@@ -58,7 +59,7 @@ const NEEDED = ['events', 'guard'];
  *   handleCloseEvent: (c: *) => Response,
  *   handleReopenEvent: (c: *) => Response,
  *   handleOpenEvent: (c: *) => Response,
- *   handlePublicEvent: (c: *) => Response}} Frozen set of handlers.
+ *   handlePublicEvent: (c: *) => Promise<Response>}} Frozen set of handlers.
  */
 const EventActions = (config) => {
   const {dependencies} = config ?? {};
@@ -68,7 +69,7 @@ const EventActions = (config) => {
   const {requireAll} = dependencies;
 
   const deps = requireAll('EventActions', NEEDED, config ?? {});
-  const {events, guard} = deps;
+  const {events, guard, page} = deps;
 
   /**
    * Answers why there is nobody behind the request, when there is nobody.
@@ -218,17 +219,56 @@ const EventActions = (config) => {
   };
 
   /**
+   * Tells whether the caller is a browser that wants the page, not the data.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @returns {boolean} True when it asks for HTML.
+   */
+  const wantsHtml = (c) => (c.req.header('accept') ?? '').includes('text/html');
+
+  /**
+   * Adds the instants written the way the page shows them, in the zone of the
+   * event: the page paints, it does not decide what an instant is.
+   *
+   * @param {*} view What the public view answered.
+   * @param {import('./event-guard.js').EventGuardShape} guard Helpers of the routes.
+   * @returns {*} The same view, with its times written.
+   */
+  const withTimes = (view, guard) => {
+    const zone = view.timezone;
+
+    return {
+      ...view,
+      startsAtText: guard.timeText(view.startsAt, zone),
+      endsAtText: guard.timeText(view.endsAt, zone),
+      nextSlot: view.nextSlot === null
+        ? null
+        : {
+          ...view.nextSlot,
+          startsText: guard.timeText(view.nextSlot.startsAt, zone),
+          endsText: guard.timeText(view.nextSlot.endsAt, zone),
+        },
+    };
+  };
+
+  /**
    * Serves the page of the event without a session (RF-307).
    *
    * @param {import('hono').Context} c Hono context.
-   * @returns {Response} Name, description, instructions, state and next slot.
+   * @returns {Promise<Response>} The page or the data.
    */
-  const handlePublicEvent = (c) => guard.answerOutcome(
-    c,
-    events.publicView(c.req.param('id') ?? '', guard.instant()),
-    OK_STATUS,
-    (/** @type {*} */ value) => ({event: value}),
-  );
+  const handlePublicEvent = async (c) => {
+    const outcome = events.publicView(c.req.param('id') ?? '', guard.instant());
+
+    if (!outcome.ok) return guard.answerProblem(c, outcome.error.code, outcome.error.params);
+
+    const view = /** @type {*} */ (outcome.value);
+
+    // A browser asks for HTML, and that is the page over the poster (RF-307).
+    if (wantsHtml(c)) return c.html(page.render(withTimes(view, guard)));
+
+    return c.json({event: view}, /** @type {any} */ (OK_STATUS));
+  };
 
   return Object.freeze({
     handleListEvents, handleCreateEvent, handleUpdateEvent, handleAddSlot, handleRemoveSlot,

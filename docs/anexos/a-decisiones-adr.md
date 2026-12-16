@@ -207,3 +207,25 @@ el único dato estable.
 repetidas se cuentan una vez: la asociación no tiene dos copias de esos juegos,
 las tiene listadas dos veces. Si algún día quiere dos copias de verdad, se
 duplica el ejemplar con `copy_label`, no se importa dos veces.
+
+## ADR-025 · Las páginas del servidor se describen con snabbdom
+
+**Contexto.** El capítulo 16 fija snabbdom para la interfaz. La primera página
+pública se escribió como cadenas de texto; Roberto pidió que también se
+describiera con snabbdom, para no tener dos maneras de decir qué hay en una
+pantalla.
+
+**Decisión.** Toda página se describe como árbol de nodos con `h` y se escribe a
+texto con `snabbdom-to-html` (`src/web/html.js`). `h` se importa de
+`snabbdom/build/h.js`, no del índice del paquete: el índice carga los módulos de
+DOM (`style.js` lee `window`) y revienta en el servidor. El escape lo pone
+snabbdom, así que un nombre con `<` sale como texto sin que nadie tenga que
+acordarse.
+
+**Alternativa descartada.** Plantillas de cadena: menos dependencias, pero dos
+formas de construir interfaz y ningún escape por defecto; el primero que
+concatenara un nombre sin escaparlo abría la puerta.
+
+**Consecuencia.** `src/web/` depende de `snabbdom` y `snabbdom-to-html` (≈ 30 kB
+instalados). Las pruebas comparan el HTML resultante, así que el texto de una
+página es lo que se comprueba, no el árbol.

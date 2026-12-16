@@ -38,5 +38,21 @@
       "subject": "Restablecer la contraseña de la Ludoteca",
       "body": "Abre este enlace para elegir una contraseña nueva. Caduca en 30 minutos y solo sirve una vez:\n\n{link}\n\nSi no lo has pedido tú, ignora este mensaje: no se ha cambiado nada."
     }
+  },
+  "web": {
+    "event": {
+      "open": "Abierto ahora",
+      "closed": "Cerrado",
+      "nextSlot": "Próxima franja",
+      "noSlot": "Todavía no hay franjas publicadas.",
+      "instructions": "Qué tienes que hacer",
+      "privacy": "Tus datos",
+      "title": "Ludoteca · {name}",
+      "when": "Del {from} al {to}",
+      "closedNote": "El evento vuelve a abrirse en la próxima franja."
+    },
+    "common": {
+      "skipToContent": "Saltar al contenido"
+    }
   }
 }

@@ -20,6 +20,8 @@ import {EventGuard} from './event-guard.js';
  * @property {{nowMs: () => number, toIso: (ms: number) => string}} clock Instants.
  * @property {{build: (code: string, detail: string) => object}} problem Problem body.
  * @property {{problems: {details: Record<string, string>}}} messages Texts.
+ * @property {(iso: string, zone: string) => string} timeText Writes an instant.
+ * @property {{render: (view: *) => string}} page Public page of an event.
  */
 
 /**
@@ -30,7 +32,9 @@ import {EventGuard} from './event-guard.js';
  */
 const EventRoutes = (config) => {
   const guard = EventGuard(config);
-  const actions = EventActions({dependencies: config.dependencies, events: config.events, guard});
+  const actions = EventActions({
+    dependencies: config.dependencies, events: config.events, guard, page: config.page,
+  });
 
   /**
    * Registers the routes on the application.
