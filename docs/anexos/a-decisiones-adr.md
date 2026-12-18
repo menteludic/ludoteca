@@ -243,3 +243,30 @@ de toda la aplicación a una pantalla.
 
 **Consecuencia.** `src/web/` depende de `snabbdom` y `snabbdom-to-html`. Una
 pantalla nueva escribe su cuerpo y su título; el documento lo pone la plantilla.
+
+## ADR-026 · Las pantallas usan formularios del navegador y redirección
+
+**Contexto.** La administración (lista y alta de evento) y la entrada se han
+escrito sin JavaScript y sin cliente: son formularios que el navegador envía.
+
+**Decisión.** Un formulario `POST` y, cuando el estado cambia, un `303` a la
+página que toca. Nunca un `200` con el resultado de una escritura: así el botón
+de atrás no reenvía el alta y recargar no crea dos eventos. El rechazo de las
+reglas vuelve a pintar el formulario con la frase junto a su campo y lo escrito
+intacto, porque el dominio nombra el campo (`VALIDATION` + `field`).
+
+Las horas del formulario son `datetime-local`, sin zona a propósito: la persona
+quiere decir «las nueve de la mañana del evento». `LocalInstant` las lee en la
+zona del evento con el calendario que ya se inyecta; la noche que el reloj salta
+una hora cae después del salto y la que la repite se queda con la primera lectura.
+
+La protección de los formularios es `SameSite=Lax` en la cookie de sesión, que
+impide que otro sitio envíe un `POST` con la sesión puesta. No hay token aparte.
+
+**Alternativa descartada.** Un cliente con snabbdom que llame a la API JSON:
+más código, más estados que sincronizar y una pantalla que no funciona sin
+JavaScript en un pabellón con mala cobertura.
+
+**Consecuencia.** Las rutas JSON (`/events`, `/events/:id`…) siguen siendo la API;
+las pantallas viven aparte (`/login`, `/admin/events`). Comparten los mismos casos
+de uso, no la forma de responder.
