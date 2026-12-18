@@ -16,6 +16,9 @@ import {existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSy
 import {basename, dirname, join} from 'node:path';
 
 import {Health} from './app/health.js';
+import {CreateAdminCommand} from './bootstrap/create-admin.js';
+import {CreateEventCommand} from './bootstrap/create-event.js';
+import {EventsWiring} from './bootstrap/events-wiring.js';
 import {ImportCollectionCommand} from './bootstrap/import-collection.js';
 import {CollectionEntry} from './domain/collection-entry.js';
 import {Dependencies} from './domain/dependencies.js';
@@ -24,6 +27,7 @@ import {Passwords} from './infra/auth/passwords.js';
 import {Prune} from './infra/files/prune.js';
 import {LudoyaCollection} from './infra/ludoya/collection.js';
 import {Database} from './infra/sqlite/database.js';
+import {Users} from './infra/sqlite/users.js';
 import {Games} from './infra/sqlite/games.js';
 import {Migrations} from './infra/sqlite/migrations.js';
 import {JsDate} from './infra/time/js-date.js';
@@ -161,65 +165,24 @@ const backup = (args) => {
 };
 
 /**
- * Prints the outcome of a failed command and returns its exit code.
+ * Creates the first account of the site.
  *
- * @param {string} error Stable reason, never a sentence.
- * @returns {number} Exit code 2.
+ * @param {string[]} args Arguments of `create-admin`.
+ * @returns {Promise<number>} Exit code.
  */
-const refuse = (error) => {
-  log({command: 'create-admin', error});
-  return EXIT_USAGE;
-};
-
-/**
- * Creates the first administrator account.
- *
- * The password never travels on the command line by default: it is read from
- * stdin, so it does not stay in the shell history or in the process list.
- *
- * @param {string[]} args Remaining `create-admin` arguments.
- * @returns {number} Exit code.
- */
-const createAdmin = (args) => {
-  const email = option(args, '--email')?.trim().toLowerCase() ?? null;
-  const firstName = option(args, '--first-name')?.trim() ?? null;
-  const lastName = option(args, '--last-name')?.trim() ?? null;
-  const inline = option(args, '--password');
-
-  if (email === null || email === '') return refuse('missing --email');
-  if (!email.includes('@')) return refuse('invalid --email');
-  if (firstName === null || firstName === '') return refuse('missing --first-name');
-
-  const password = (inline ?? readFileSync(0, 'utf8')).trim();
-  const passwords = Passwords({
+const createAdmin = (args) => withDatabase((database) => CreateAdminCommand({
+  dependencies,
+  database,
+  passwords: Passwords({
     crypto: {scryptSync, randomBytes, timingSafeEqual},
     utilities: Utilities(),
-  });
-  const refused = passwords.validateLength(password);
-  if (refused !== null) return refuse(refused);
-
-  const database = Database({path: DATABASE_PATH});
-
-  if (database.prepare('SELECT 1 AS ok FROM users WHERE email = ?').get(email) !== undefined) {
-    database.close();
-    return refuse('email already taken');
-  }
-
-  const id = randomUUID();
-  const hash = passwords.hash(password);
-  const now = clock();
-
-  database.prepare(`
-    INSERT INTO users (id, email, password_hash, first_name, last_name, created_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(id, email, hash, firstName, lastName ?? null, now);
-  database.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').run(id, 'app_admin');
-  database.close();
-
-  log({command: 'create-admin', email, roles: ['app_admin']});
-
-  return EXIT_OK;
-};
+  }),
+  clock,
+  log,
+  option,
+  readStdin: () => readFileSync(0, 'utf8'),
+  newId: () => randomUUID(),
+}).run(args));
 
 /**
  * Asks for a JSON document, refusing an answer that is not one.
@@ -245,30 +208,23 @@ const fetchJson = async (url) => {
  * @returns {Promise<number>} Exit code.
  */
 const importCollection = async (args) => {
-  if (!args.includes('--store')) {
-    return ImportCollectionCommand({
-      dependencies, sourceOf, entry: CollectionEntry(), catalogue: null,
-      option, clock, log, write: writeFileSync, defaultUser: DEFAULT_LUDOYA_USER,
-      indentSpaces: INDENT_SPACES,
-    }).run(args);
-  }
+  /**
+   * Builds the import command, storing or not.
+   *
+   * @param {* | null} catalogue Where the entries go, or nothing.
+   * @returns {{run: (args: string[]) => Promise<number>}} The command.
+   */
+  const build = (catalogue) => ImportCollectionCommand({
+    dependencies, sourceOf, entry: CollectionEntry(), catalogue,
+    option, clock, log, write: writeFileSync, defaultUser: DEFAULT_LUDOYA_USER,
+    indentSpaces: INDENT_SPACES,
+  });
 
-  const database = Database({path: DATABASE_PATH});
+  if (!args.includes('--store')) return build(null).run(args);
 
-  try {
-    Migrations({database, clock}).apply();
-    const command = ImportCollectionCommand({
-      dependencies, sourceOf, entry: CollectionEntry(),
-      catalogue: Games({dependencies, database, newId: () => randomUUID()}),
-      option, clock, log, write: writeFileSync, defaultUser: DEFAULT_LUDOYA_USER,
-      indentSpaces: INDENT_SPACES,
-    });
-
-    // Awaiting keeps the database open: a bare return would close it first.
-    return await command.run(args);
-  } finally {
-    database.close();
-  }
+  return withDatabase((database) => build(
+    Games({dependencies, database, newId: () => randomUUID()}),
+  ).run(args));
 };
 
 /**
@@ -280,8 +236,50 @@ const importCollection = async (args) => {
  */
 const sourceOf = (user) => LudoyaCollection({dependencies, fetchJson, user});
 
+/**
+ * Opens the database, applies the migrations and closes it when the work ends.
+ *
+ * @param {(database: import('./infra/sqlite/database.js').DatabaseShape) => *} work
+ *   What to do with the database open.
+ * @returns {Promise<*>} Whatever the work answered.
+ */
+const withDatabase = async (work) => {
+  const database = Database({path: DATABASE_PATH});
+
+  try {
+    Migrations({database, clock}).apply();
+
+    // Awaiting keeps the database open: a bare return would close it first.
+    return await work(database);
+  } finally {
+    database.close();
+  }
+};
+
+/**
+ * Creates an event, and its first window when the line carries one.
+ *
+ * @param {string[]} args Arguments of `event:create`.
+ * @returns {Promise<number>} Exit code.
+ */
+const createEvent = (args) => withDatabase((database) => {
+  const users = Users({database, newId: () => randomUUID()});
+  const {use} = EventsWiring({dependencies, database, time, clock, newId: () => randomUUID()});
+
+  return CreateEventCommand({
+    dependencies,
+    events: use,
+    accountOf: (email) => users.findByEmail(email),
+    option,
+    clock,
+    log,
+    zone: 'Europe/Madrid',
+  }).run(args);
+});
+
 /** @type {Record<string, (args: string[]) => number | Promise<number>>} */
 const COMMANDS = {
+  'event:create': (args) => createEvent(args),
   'import:collection': (args) => importCollection(args),
   health: () => health(),
   migrate: () => migrate(),
