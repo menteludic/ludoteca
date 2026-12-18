@@ -120,3 +120,18 @@ test('the missing page says nothing about what exists behind the door', () => {
   assert.equal(document.includes('/events/'), false);
   assert.equal(document.includes('evento'), false);
 });
+
+test('a screen whose catalogue lost its sentences still paints, empty', () => {
+  const bare = {web: {login: {}, admin: {}, notFound: {}}};
+
+  const login = LoginPage({html, messages: bare});
+  const admin = AdminPage({html, messages: bare});
+  const missing = NotFoundPage({html, messages: bare});
+
+  assert.equal(login.title(), '');
+  assert.match(documentOf(login, {email: '', failed: true}), /<form method="post" action="\/login">/);
+  assert.match(documentOf(admin, {events: [], draft: admin.emptyDraft, errors: {}}),
+    /<form method="post" action="\/admin\/events">/);
+  assert.equal(missing.title(), '');
+  assert.match(documentOf(missing, undefined), /<h1><\/h1>/);
+});

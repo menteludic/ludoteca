@@ -301,3 +301,109 @@ test('the module says what it needs when a collaborator does not arrive', () => 
   assert.throws(() => ScreenActions(/** @type {any} */ ({dependencies: Dependencies()})),
     /needs events/);
 });
+
+test('somebody already inside who asks for the way in is sent to their events', () => {
+  const {actions} = fixture();
+  let sent = '';
+
+  const answer = actions.handleLoginForm(/** @type {any} */ ({
+    req: {header: (name) => (name === 'cookie' ? 'ludoteca_session=tok-1' : null)},
+    redirect: (path) => {
+      sent = path;
+
+      return {path};
+    },
+  }));
+
+  assert.equal(sent, '/admin/events');
+  assert.equal(answer.path, '/admin/events');
+});
+
+test('a form posted without a session writes nothing and asks to come in', async () => {
+  const {actions, seen} = fixture();
+
+  const answer = await actions.handleAdminCreate(/** @type {any} */ ({
+    req: {header: () => null, parseBody: async () => ({name: 'Feria'})},
+    redirect: (path) => ({path}),
+  }));
+
+  assert.equal(answer.path, '/login');
+  assert.equal(seen.created.length, 0);
+});
+
+test('the windows of the form are read in the zone the form names', async () => {
+  const {actions, seen} = fixture();
+
+  await actions.handleAdminCreate(/** @type {any} */ ({
+    req: {
+      header: (name) => (name === 'cookie' ? 'ludoteca_session=tok-1' : null),
+      parseBody: async () => ({name: 'Feria', description: 'd', instructions: 'i',
+        privacyPolicy: 'p', startsAt: '2026-12-19T09:00', endsAt: '2026-12-19T21:00',
+        timezone: 'UTC', requestTtlMinutes: '15', panelLoansLimit: '5',
+        panelRankingLimit: '5', allowLocal: 'on',
+        slotStart: '2026-12-19T10:00', slotEnd: '2026-12-19T14:00'}),
+    },
+    redirect: (path) => ({path}),
+  }));
+
+  assert.equal(seen.created[0].draft.startsAt, '2026-12-19T09:00:00.000Z');
+  assert.equal(seen.slots[0].slot.startsAt, '2026-12-19T10:00:00.000Z');
+});
+
+test('an empty zone in the form falls back to the zone of the association', async () => {
+  const {actions, seen} = fixture();
+
+  await actions.handleAdminCreate(/** @type {any} */ ({
+    req: {
+      header: (name) => (name === 'cookie' ? 'ludoteca_session=tok-1' : null),
+      parseBody: async () => ({name: 'Feria', description: 'd', instructions: 'i',
+        privacyPolicy: 'p', startsAt: '2026-12-19T09:00', endsAt: '2026-12-19T21:00',
+        timezone: '', requestTtlMinutes: '15', panelLoansLimit: '5',
+        panelRankingLimit: '5', allowLocal: 'on'}),
+    },
+    redirect: (path) => ({path}),
+  }));
+
+  assert.equal(seen.created[0].draft.timezone, 'Europe/Madrid');
+  assert.equal(seen.created[0].draft.startsAt, '2026-12-19T08:00:00.000Z');
+});
+
+test('leaving without a session still closes the cookie and returns', async () => {
+  const {actions} = fixture();
+  const headers = {};
+
+  const answer = await actions.handleLogout(/** @type {any} */ ({
+    req: {header: () => null},
+    header: (name, value) => {
+      headers[name] = value;
+    },
+    redirect: (path) => ({path}),
+  }));
+
+  assert.equal(answer.path, '/login');
+  assert.match(headers['Set-Cookie'], /Max-Age=0/);
+});
+
+test('a refusal that names no field is painted without pointing at one', async () => {
+  const {actions} = fixture({
+    create: {ok: false, error: {code: 'VALIDATION', params: {}}},
+  });
+  let painted = '';
+
+  await actions.handleAdminCreate(/** @type {any} */ ({
+    req: {
+      header: (name) => (name === 'cookie' ? 'ludoteca_session=tok-1' : null),
+      parseBody: async () => ({name: 'Feria', description: 'd', instructions: 'i',
+        privacyPolicy: 'p', startsAt: '2026-12-19T09:00', endsAt: '2026-12-19T21:00',
+        timezone: 'Europe/Madrid', requestTtlMinutes: '15', panelLoansLimit: '5',
+        panelRankingLimit: '5', allowLocal: 'on'}),
+    },
+    html: (body) => {
+      painted = body;
+
+      return body;
+    },
+  }));
+
+  assert.match(painted, /Revisa lo marcado/);
+});
