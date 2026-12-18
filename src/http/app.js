@@ -9,6 +9,8 @@ import {Hono} from 'hono';
 const HTTP_OK = 200;
 /** Status of an answer that says the service cannot serve yet. */
 const HTTP_UNAVAILABLE = 503;
+/** Status of an address that is not there. */
+const HTTP_NOT_FOUND = 404;
 
 /**
  * @typedef {{status: 'ok' | 'degraded', version: string, db: 'ok' | 'unavailable',
@@ -26,9 +28,11 @@ const HTTP_UNAVAILABLE = 503;
  * @param {(event: object) => void} deps.log Writes a structured log line.
  * @param {{build: Function}} deps.problem Builds a problem body.
  * @param {Messages} deps.messages Catalogue of interface texts.
+ * @param {{title: () => string, body: () => *}} [deps.notFound] Page of a missing address.
+ * @param {{render: (parts: {title: string, body: *}) => string}} [deps.template] Document.
  * @returns {{handler: Hono}} Application ready to serve or to test with `handler.request`.
  */
-const App = ({health, clock, requestId, log, problem, messages}) => {
+const App = ({health, clock, requestId, log, problem, messages, notFound, template}) => {
   const handler = new Hono();
 
   /**
@@ -92,9 +96,18 @@ const App = ({health, clock, requestId, log, problem, messages}) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Response} The problem body.
    */
-  const handleNotFound = (c) => asProblem(
-    c, 'NOT_FOUND', messages.problems.details.NOT_FOUND ?? 'Not found',
-  );
+  const handleNotFound = (c) => {
+    const wantsPage = (c.req.header('accept') ?? '').includes('text/html');
+
+    if (wantsPage && notFound !== undefined && template !== undefined) {
+      return c.html(template.render({
+        title: notFound.title(),
+        body: notFound.body(),
+      }), /** @type {any} */ (HTTP_NOT_FOUND));
+    }
+
+    return asProblem(c, 'NOT_FOUND', messages.problems.details.NOT_FOUND ?? 'Not found');
+  };
 
   /**
    * Answers an error that escaped a handler, without showing it.

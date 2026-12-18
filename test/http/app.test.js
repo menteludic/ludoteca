@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {App} from '../../src/http/app.js';
 import {Problems} from '../../src/domain/problems.js';
 import {Problem} from '../../src/http/problem.js';
+import {Html} from '../../src/web/html.js';
+import {NotFoundPage} from '../../src/web/not-found-page.js';
+import {PageTemplate} from '../../src/web/page-template.js';
 
 const messages = {
   problems: {
@@ -107,3 +110,38 @@ test('logs every request with its duration', async () => {
   assert.equal(typeof entry.durationMs, 'number');
 });
 
+/** The page and the template the server passes to the application. */
+const notFound = NotFoundPage({html: Html(), messages: {web: {notFound: {
+  title: 'No encontrado', heading: 'Esa página no existe', lead: 'Puede que esté mal.',
+  back: 'Ir a la principal',
+}}}});
+const template = PageTemplate({html: Html()});
+
+test('a browser that asks for what is not there gets a page, not a problem body', async () => {
+  const {handler} = buildApp({notFound, template});
+
+  const response = await handler.request('/no-existe', {headers: {accept: 'text/html'}});
+  const body = await response.text();
+
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get('content-type') ?? '', /text\/html/);
+  assert.match(body, /Esa página no existe/);
+});
+
+test('a client that asks for data still gets the problem body', async () => {
+  const {handler} = buildApp({notFound, template});
+
+  const response = await handler.request('/no-existe', {headers: {accept: 'application/json'}});
+
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get('content-type') ?? '', /problem\+json/);
+  assert.equal((await response.json()).code, 'NOT_FOUND');
+});
+
+test('without a page configured the answer is the problem body, as before', async () => {
+  const {handler} = buildApp();
+
+  const response = await handler.request('/no-existe', {headers: {accept: 'text/html'}});
+
+  assert.match(response.headers.get('content-type') ?? '', /problem\+json/);
+});

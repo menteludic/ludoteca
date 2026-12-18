@@ -1,0 +1,60 @@
+import {ScreenActions} from './screen-actions.js';
+
+/** Status that says the same address has moved, for a browser that guessed it. */
+const MOVED = 302;
+
+/**
+ * Where the screens hang from.
+ *
+ * The root leads to the administration, because the only person who types the
+ * address by hand is the one who runs the event; everybody else arrives with a
+ * link to the public page of an event.
+ */
+
+/**
+ * Builds the mount of the screens.
+ *
+ * @param {import('./screen-actions.js').ScreenActionsConfig} config Dependencies.
+ * @returns {{mount: (app: import('hono').Hono) => import('hono').Hono}} Frozen mount.
+ */
+const ScreenRoutes = (config) => {
+  const actions = /** @type {Record<string, Function>} */ (ScreenActions(config));
+
+  /**
+   * Sends the root to the administration: the person who types the address is
+   * the one who organizes the event.
+   *
+   * @param {import('hono').Context} c Hono context.
+   * @returns {Response} The redirect.
+   */
+  const handleRoot = (c) => c.redirect('/admin/events', MOVED);
+
+  /**
+   * Registers the screens on the application.
+   *
+   * @param {import('hono').Hono} app Application.
+   * @returns {import('hono').Hono} The same application, with the screens.
+   */
+  const mount = (app) => {
+    /**
+     * Registers a named handler as a route, which is all a route is.
+     *
+     * @param {Function | undefined} handler Named handler.
+     * @returns {any} The same handler, for the router.
+     */
+    const asRoute = (handler) => handler;
+
+    app.get('/', asRoute(handleRoot));
+    app.get('/login', asRoute(actions.handleLoginForm));
+    app.post('/login', asRoute(actions.handleLoginSubmit));
+    app.post('/logout', asRoute(actions.handleLogout));
+    app.get('/admin/events', asRoute(actions.handleAdminList));
+    app.post('/admin/events', asRoute(actions.handleAdminCreate));
+
+    return app;
+  };
+
+  return Object.freeze({mount});
+};
+
+export {ScreenRoutes};
