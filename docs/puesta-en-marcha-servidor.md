@@ -546,3 +546,33 @@ ilegibles los DNI ya cifrados.
 
 Y una advertencia que cuesta cara: **la clave no se cambia después**. Las filas guardadas se escriben con ella; si se cambia, los DNI dejan de poder leerse. Si alguna vez hay que rotarla, es un trabajo aparte, con migración de los datos existentes.
 
+## Crear el primer evento
+
+Mientras no exista la pantalla de administración, el evento se escribe desde el
+servidor. El comando crea el evento y, si se le dan las dos horas, su primera
+franja:
+
+```sh
+docker compose -f /home/ubuntu/docker/ludoteca/prod/compose.yaml \
+  --env-file /home/ubuntu/docker/ludoteca/prod/.env \
+  run --rm -T app node src/cli.js event:create \
+  --name "Feria del juego 2026" \
+  --description "Una tarde de juegos de mesa para socios y familias" \
+  --instructions "Trae tu carné de la asociación" \
+  --privacy "Usamos tu DNI solo para el préstamo; se borra al terminar" \
+  --starts 2026-12-19T08:00:00.000Z --ends 2026-12-19T21:00:00.000Z \
+  --admin tu-correo@example.org \
+  --slot-start 2026-12-19T09:00:00.000Z --slot-end 2026-12-19T14:00:00.000Z
+```
+
+Responde una línea JSON con el `id`. La página pública de ese evento es
+`https://ludoteca.floyd303.com/events/<id>`.
+
+- Las horas van en UTC (`...Z`); la página las escribe en la zona del evento
+  (`--zone`, por defecto `Europe/Madrid`).
+- `--admin` enlaza el evento con la cuenta que lo crea; si el correo no existe,
+  el evento se crea igual con autor vacío.
+- `--ttl`, `--panel` y `--ranking` cambian los límites (15 minutos, 5 y 5 por
+  defecto); `--google` y `--facebook` añaden esos accesos.
+- Un rechazo sale con código 2 y una línea `{"command":"event:create","error":
+  "VALIDATION","field":"name"}`: el campo dice qué está mal.
