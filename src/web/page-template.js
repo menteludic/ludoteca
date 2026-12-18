@@ -57,6 +57,35 @@ section { margin-top: 2rem; }
 h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 p { margin: 0 0 .75rem; white-space: pre-line; }
 footer { margin-top: 3rem; font-size: .85rem; color: #6b6155; }
+.field { margin: 0 0 1rem; display: block; }
+.field label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.field input, .field textarea, .field select {
+  width: 100%; padding: .55rem .6rem; font: inherit; color: inherit;
+  background: #fff; border: 2px solid #b9b1a4; border-radius: .4rem;
+}
+.field input:focus, .field textarea:focus {
+  outline: 3px solid #17603a; outline-offset: 1px;
+}
+.field textarea { resize: vertical; }
+.field.check { display: flex; align-items: center; gap: .55rem; }
+.field.check input[type=checkbox] { width: 1.4rem; height: 1.4rem; margin: 0; flex: none; }
+.field.check label { margin: 0; }
+.error { display: block; color: #8a1c12; font-weight: 600; margin-top: .25rem; }
+button {
+  font: inherit; font-weight: 700; padding: .6rem 1.1rem; border: 0;
+  border-radius: .45rem; background: #17603a; color: #fff; cursor: pointer;
+}
+ul.events { list-style: none; margin: 0; padding: 0; }
+ul.events li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem;
+  padding: .6rem 0; border-bottom: 1px solid #d9d3c9;
+}
+ul.events .state { margin: 0; font-size: .8rem; padding: .15rem .6rem; }
+ul.events .when { color: #5c5347; font-size: .9rem; flex-basis: 100%; }
+@media (prefers-color-scheme: dark) {
+  .field input, .field textarea, .field select { background: #1e1c18; border-color: #4a443a; }
+  ul.events li { border-color: #3a362e; }
+}
 @media (prefers-color-scheme: dark) {
   body { background: #14130f; color: #f2efe9; }
   .slot { background: #1e1c18; border-color: #3a362e; }

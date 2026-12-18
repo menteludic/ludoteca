@@ -53,6 +53,51 @@
     },
     "common": {
       "skipToContent": "Saltar al contenido"
+    },
+    "notFound": {
+      "title": "Ludoteca · No encontrado",
+      "heading": "Esa página no existe",
+      "lead": "Puede que el enlace esté mal escrito o que el evento ya no esté publicado.",
+      "back": "Ir a la página principal"
+    },
+    "login": {
+      "title": "Ludoteca · Entrar",
+      "heading": "Entrar",
+      "lead": "Solo para quien organiza: la asociación te da el acceso.",
+      "email": "Correo",
+      "password": "Contraseña",
+      "submit": "Entrar",
+      "failed": "El correo o la contraseña no coinciden."
+    },
+    "admin": {
+      "title": "Ludoteca · Eventos",
+      "heading": "Eventos",
+      "lead": "Los próximos eventos y el alta de uno nuevo.",
+      "none": "Todavía no hay ningún evento.",
+      "listHeading": "Ya creados",
+      "open": "Abierto ahora",
+      "closed": "Cerrado",
+      "newHeading": "Nuevo evento",
+      "name": "Nombre",
+      "description": "Descripción",
+      "instructions": "Qué tiene que hacer quien viene",
+      "privacy": "Qué hacéis con sus datos",
+      "starts": "Empieza",
+      "ends": "Termina",
+      "timezone": "Zona horaria",
+      "ttl": "Minutos de bloqueo del juego",
+      "panel": "Préstamos por persona en el panel",
+      "ranking": "Puestos del ranking",
+      "allowLocal": "Acceso con cuenta de la asociación",
+      "allowGoogle": "Acceso con Google",
+      "allowFacebook": "Acceso con Facebook",
+      "slotHeading": "Primera franja (opcional)",
+      "slotStarts": "Abre",
+      "slotEnds": "Cierra",
+      "submit": "Crear el evento",
+      "logout": "Salir",
+      "publicPage": "Ver la página pública",
+      "refused": "Revisa lo marcado."
     }
   }
 }

@@ -26,6 +26,11 @@ import {App} from '../http/app.js';
 import {AuthRoutes} from '../http/auth-routes.js';
 import {EventRoutes} from '../http/event-routes.js';
 import {EventPage} from '../web/event-page.js';
+import {LoginPage} from '../web/login-page.js';
+import {AdminPage} from '../web/admin-page.js';
+import {NotFoundPage} from '../web/not-found-page.js';
+import {ScreenRoutes} from '../http/screen-routes.js';
+import {LocalInstant} from '../domain/local-instant.js';
 import {PageTemplate} from '../web/page-template.js';
 import {Html} from '../web/html.js';
 import {InstantText} from '../web/instant-text.js';
@@ -109,7 +114,9 @@ const SECURE_COOKIE = (process.env.COOKIE_SECURE ?? 'true') !== 'false';
  *
  * @returns {{problems: {titles: Record<string, string>, details: Record<string, string>},
  *   mail: {reset: {subject: string, body: string}},
- *   web: {event: Record<string, string>, common: Record<string, string>}}} The texts.
+ *   web: {event: Record<string, string>, common: Record<string, string>,
+ *   login: Record<string, string>, admin: Record<string, string>,
+ *   notFound: Record<string, string>}}} The texts.
  */
 const readMessages = () => JSON.parse(
   readFileSync(new URL('../web/ui/es.json', import.meta.url), 'utf8'),
@@ -212,12 +219,24 @@ const events = EventsUse({
 /** The session cookie, built once and used by every mount. */
 const sessionCookie = SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE});
 
+const html = Html();
+const template = PageTemplate({html});
+
+/** The screens, built once: a page is not rebuilt per request. */
+const screens = {
+  login: LoginPage({html, messages}),
+  admin: AdminPage({html, messages}),
+  notFound: NotFoundPage({html, messages}),
+};
+
 const {handler} = App({
   clock: time,
   requestId: () => randomUUID(),
   log,
   messages,
   problem,
+  notFound: screens.notFound,
+  template,
   health: async () => health.build({
     version: VERSION,
     dbOk: database.isHealthy(),
@@ -242,8 +261,8 @@ const instantText = InstantText({time});
 EventRoutes({
   dependencies,
   events,
-  page: EventPage({html: Html(), messages}),
-  template: PageTemplate({html: Html()}),
+  page: EventPage({html, messages}),
+  template,
   timeText: instantText.textOf,
   users,
   auth,
@@ -251,6 +270,21 @@ EventRoutes({
   clock: time,
   problem,
   messages,
+}).mount(handler);
+
+ScreenRoutes({
+  dependencies,
+  events,
+  auth,
+  users,
+  cookie: sessionCookie,
+  sessionCookie,
+  clock: time,
+  template,
+  pages: screens,
+  localInstant: LocalInstant({time}),
+  messages,
+  timeText: instantText.textOf,
 }).mount(handler);
 
 serve({fetch: handler.fetch, port: PORT, hostname: '0.0.0.0'}, (info) => {

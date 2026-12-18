@@ -1,0 +1,79 @@
+/**
+ * The way in, for the people who organize.
+ *
+ * A plain form: a browser posts it, the server answers with the cookie and a
+ * redirect. No JavaScript, and no password in the URL — always a POST.
+ */
+
+/**
+ * @typedef {object} LoginView
+ * @property {string} email What was typed, so a failed attempt does not empty it.
+ * @property {boolean} failed True when the attempt was refused.
+ */
+
+/**
+ * Builds the page that asks for the credentials.
+ *
+ * @param {{html: {h: Function},
+ *   messages: {web: {login: Record<string, string>}}}} config Texts and nodes.
+ * @returns {{title: () => string, body: (view: LoginView) => *}} Frozen module.
+ */
+const LoginPage = (config) => {
+  if (config === undefined || config.html === undefined || config.messages === undefined) {
+    throw new Error('LoginPage needs the html helpers and the messages');
+  }
+
+  const {h} = config.html;
+  const texts = /** @type {Record<string, string>} */ (config.messages.web.login);
+
+  /**
+   * Reads a sentence of the catalogue.
+   *
+   * @param {string} key Name of the sentence.
+   * @returns {string} The sentence.
+   */
+  const text = (key) => texts[key] ?? '';
+
+  /**
+   * Builds one labelled field.
+   *
+   * @param {{name: string, label: string, type: string, value?: string}} field Field.
+   * @returns {*} The label and its input.
+   */
+  const fieldOf = ({name, label, type, value}) => h('div.field', [
+    h('label', {attrs: {for: name}}, label),
+    h('input', {attrs: {id: name, name, type, value: value ?? '', required: 'required',
+      autocomplete: type === 'password' ? 'current-password' : 'username'}}),
+  ]);
+
+  /**
+   * Writes the title of the tab.
+   *
+   * @returns {string} The title.
+   */
+  const title = () => text('title');
+
+  /**
+   * Builds the body of the page.
+   *
+   * @param {LoginView} view What the attempt left behind.
+   * @returns {*} The nodes.
+   */
+  const body = (view) => [
+    h('main', {attrs: {id: 'contenido'}}, [
+      h('h1', text('heading')),
+      h('p.lead', text('lead')),
+      view.failed ? h('p.state', {attrs: {'data-open': 'false', role: 'alert'}},
+        text('failed')) : null,
+      h('form', {attrs: {method: 'post', action: '/login'}}, [
+        fieldOf({name: 'email', label: text('email'), type: 'email', value: view.email}),
+        fieldOf({name: 'password', label: text('password'), type: 'password'}),
+        h('p', h('button', {attrs: {type: 'submit'}}, text('submit'))),
+      ]),
+    ]),
+  ];
+
+  return Object.freeze({title, body});
+};
+
+export {LoginPage};
