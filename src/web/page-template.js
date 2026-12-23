@@ -82,14 +82,31 @@ ul.events li {
 }
 ul.events .state { margin: 0; font-size: .8rem; padding: .15rem .6rem; }
 ul.events .when { color: #5c5347; font-size: .9rem; flex-basis: 100%; }
-@media (prefers-color-scheme: dark) {
-  .field input, .field textarea, .field select { background: #1e1c18; border-color: #4a443a; }
-  ul.events li { border-color: #3a362e; }
+.summary {
+  border: 2px solid #8a1c12; border-radius: .5rem; padding: .75rem 1rem;
+  margin: 0 0 1.5rem; background: #fbeae8;
 }
+.summary h2 { font-size: 1.05rem; margin: 0 0 .35rem; color: #8a1c12; }
+.summary ul { margin: 0; padding-left: 1.15rem; }
+.summary a { color: #8a1c12; }
+.note { font-size: .9rem; color: #5c5347; margin: 0 0 1rem; }
+.mark { font-weight: 700; color: #8a1c12; }
+.opt { font-weight: 600; color: #5c5347; }
+.hint { display: block; font-size: .9rem; color: #5c5347; margin-top: .15rem; }
+.field input[aria-invalid=true], .field textarea[aria-invalid=true] { border-color: #8a1c12; }
+fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+fieldset legend { font-weight: 600; padding: 0; margin-bottom: .35rem; }
+fieldset .field.check { margin-bottom: .35rem; }
 @media (prefers-color-scheme: dark) {
   body { background: #14130f; color: #f2efe9; }
   .slot { background: #1e1c18; border-color: #3a362e; }
   .slot h2 { color: #b8ae9d; }
+  .field input, .field textarea, .field select { background: #1e1c18; border-color: #4a443a; }
+  ul.events li { border-color: #3a362e; }
+  .summary { background: #2a1a17; border-color: #ff9c8f; }
+  .summary h2, .summary a, .error, .mark { color: #ff9c8f; }
+  .note, .hint, .opt { color: #b8ae9d; }
+  .field input[aria-invalid=true], .field textarea[aria-invalid=true] { border-color: #ff9c8f; }
 }
 `;
 

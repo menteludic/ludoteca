@@ -41,7 +41,8 @@ const LoginPage = (config) => {
    * @returns {*} The label and its input.
    */
   const fieldOf = ({name, label, type, value}) => h('div.field', [
-    h('label', {attrs: {for: name}}, label),
+    h('label', {attrs: {for: name}}, [label,
+      h('span.mark', {attrs: {'aria-hidden': 'true'}}, ' *')]),
     h('input', {attrs: {id: name, name, type, value: value ?? '', required: 'required',
       autocomplete: type === 'password' ? 'current-password' : 'username'}}),
   ]);
@@ -63,8 +64,9 @@ const LoginPage = (config) => {
     h('main', {attrs: {id: 'contenido'}}, [
       h('h1', text('heading')),
       h('p.lead', text('lead')),
-      view.failed ? h('p.state', {attrs: {'data-open': 'false', role: 'alert'}},
-        text('failed')) : null,
+      view.failed ? h('div.summary', {attrs: {id: 'resumen', role: 'alert', tabindex: '-1'}},
+        h('p', text('failed'))) : null,
+      h('p.note', text('requiredNote')),
       h('form', {attrs: {method: 'post', action: '/login'}}, [
         fieldOf({name: 'email', label: text('email'), type: 'email', value: view.email}),
         fieldOf({name: 'password', label: text('password'), type: 'password'}),

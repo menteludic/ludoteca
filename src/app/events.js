@@ -12,13 +12,14 @@
  */
 
 /** The dependencies the use cases need. */
-const NEEDED = ['events', 'config', 'state', 'result', 'clock'];
+const NEEDED = ['events', 'config', 'slots', 'state', 'result', 'clock'];
 
 /**
  * @typedef {object} EventsUseConfig
  * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../infra/sqlite/events.js').EventsShape} events Repository.
  * @property {import('../domain/event-config.js').EventConfigShape} config Rules of a draft.
+ * @property {import('../domain/event-slots.js').EventSlotsShape} slots Rules of a window.
  * @property {import('../domain/event-state.js').EventStateShape} state When it is open.
  * @property {import('../domain/result.js').ResultShape} result Value or code.
  * @property {() => string} clock Current instant, ISO.
@@ -38,20 +39,39 @@ const Events = (config) => {
   const {requireAll} = dependencies;
 
   const deps = requireAll('Events', NEEDED, config ?? {});
-  const {events, config: rules, state, result, clock} = deps;
+  const {events, config: rules, slots: slotRules, state, result, clock} = deps;
   const {ok, fail} = result;
 
   /**
-   * Answers the name of the field a draft is refused for, or creates it.
+   * Refuses a draft, naming every field that is wrong, or says it is fine.
+   *
+   * The first field travels on its own as well, so the JSON surface keeps the
+   * `field` it has always answered with; the whole list is what the screen
+   * needs to list every mistake in its summary.
+   *
+   * @param {object} draft Fields of the event.
+   * @returns {Outcome | null} The refusal, or `null` when the draft passes.
+   */
+  const refusedDraft = (draft) => {
+    const found = rules.refusals(draft);
+    const first = found[0];
+
+    return first === undefined
+      ? null
+      : fail('VALIDATION', {field: first.field, fields: found});
+  };
+
+  /**
+   * Creates an event, or answers every field it is refused for.
    *
    * @param {object} draft Fields of the event.
    * @param {string | null} createdBy Account that writes it.
    * @returns {Outcome} The identifier or the refusal.
    */
   const create = (draft, createdBy = null) => {
-    const refused = rules.refuseOf(draft);
+    const refusal = refusedDraft(draft);
 
-    if (refused !== null) return fail('VALIDATION', {field: refused});
+    if (refusal !== null) return refusal;
 
     return ok({id: events.create({...draft, createdBy}, clock())});
   };
@@ -64,9 +84,9 @@ const Events = (config) => {
    * @returns {Outcome} True, or the reason.
    */
   const update = (id, draft) => {
-    const refused = rules.refuseOf(draft);
+    const refusal = refusedDraft(draft);
 
-    if (refused !== null) return fail('VALIDATION', {field: refused});
+    if (refusal !== null) return refusal;
 
     return events.update(id, draft) ? ok(true) : fail('NOT_FOUND');
   };
@@ -83,7 +103,7 @@ const Events = (config) => {
 
     if (event === null) return fail('NOT_FOUND');
 
-    const refused = rules.slotRefusal(event, event.slots, slot);
+    const refused = slotRules.slotRefusal(event, event.slots, slot);
 
     if (refused !== null) return fail('VALIDATION', {field: refused});
 

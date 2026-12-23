@@ -8,6 +8,7 @@ import test from 'node:test';
 import {Events as EventsUse} from '../../src/app/events.js';
 import {Dependencies} from '../../src/domain/dependencies.js';
 import {EventConfig} from '../../src/domain/event-config.js';
+import {EventSlots} from '../../src/domain/event-slots.js';
 import {EventState} from '../../src/domain/event-state.js';
 import {Problems} from '../../src/domain/problems.js';
 import {Result} from '../../src/domain/result.js';
@@ -84,6 +85,7 @@ const fixture = (roles = ['event_admin'], at = NOW) => {
         return () => `id-${++drawn}`;
       })()}),
       config: EventConfig({time}),
+      slots: EventSlots({time}),
       state: EventState({time}),
       result: Result(),
       clock,

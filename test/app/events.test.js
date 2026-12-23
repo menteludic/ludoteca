@@ -4,6 +4,7 @@ import test from 'node:test';
 import {Events as EventsUse} from '../../src/app/events.js';
 import {Dependencies} from '../../src/domain/dependencies.js';
 import {EventConfig} from '../../src/domain/event-config.js';
+import {EventSlots} from '../../src/domain/event-slots.js';
 import {EventState} from '../../src/domain/event-state.js';
 import {Result} from '../../src/domain/result.js';
 import {JsDate} from '../../src/infra/time/js-date.js';
@@ -83,6 +84,7 @@ const fixture = (events = [SAVED]) => {
       dependencies,
       events: repository,
       config: EventConfig({time}),
+      slots: EventSlots({time}),
       state: EventState({time}),
       result: Result(),
       clock: () => '2026-12-15T09:00:00.000Z',
@@ -108,6 +110,7 @@ test('a draft with an empty name is refused naming the field', () => {
   assert.equal(outcome.ok, false);
   assert.equal(outcome.error.code, 'VALIDATION');
   assert.equal(outcome.error.params.field, 'name');
+  assert.deepEqual(outcome.error.params.fields, [{field: 'name', code: 'REQUIRED'}]);
 });
 
 test('editing an event that is not there answers not found', () => {
@@ -268,7 +271,7 @@ test('editing with a draft that is refused names the field before looking for it
   const outcome = use.update('e1', {...DRAFT, requestTtlMinutes: 500});
 
   assert.equal(outcome.error.code, 'VALIDATION');
-  assert.equal(outcome.error.params.field, 'requestTtl');
+  assert.equal(outcome.error.params.field, 'requestTtlMinutes');
 });
 
 test('the actor of a new event travels with it', () => {

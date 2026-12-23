@@ -28,6 +28,7 @@ import {EventRoutes} from '../http/event-routes.js';
 import {EventPage} from '../web/event-page.js';
 import {LoginPage} from '../web/login-page.js';
 import {AdminPage} from '../web/admin-page.js';
+import {AdminForm} from '../web/admin-form.js';
 import {NotFoundPage} from '../web/not-found-page.js';
 import {ScreenRoutes} from '../http/screen-routes.js';
 import {LocalInstant} from '../domain/local-instant.js';
@@ -36,6 +37,7 @@ import {Html} from '../web/html.js';
 import {InstantText} from '../web/instant-text.js';
 import {Dependencies} from '../domain/dependencies.js';
 import {EventConfig} from '../domain/event-config.js';
+import {EventSlots} from '../domain/event-slots.js';
 import {EventState} from '../domain/event-state.js';
 import {Problem} from '../http/problem.js';
 import {SessionCookie} from '../http/session-cookie.js';
@@ -203,6 +205,7 @@ const schema = () => {
 
 /** The rules of an event and when it is open, built once and shared. */
 const eventConfig = EventConfig({time});
+const eventSlots = EventSlots({time});
 const eventState = EventState({time});
 
 const eventsTable = EventsTable({dependencies, database, newId: () => randomUUID()});
@@ -211,6 +214,7 @@ const events = EventsUse({
   dependencies,
   events: eventsTable,
   config: eventConfig,
+  slots: eventSlots,
   state: eventState,
   result: Result(),
   clock,
@@ -225,7 +229,7 @@ const template = PageTemplate({html});
 /** The screens, built once: a page is not rebuilt per request. */
 const screens = {
   login: LoginPage({html, messages}),
-  admin: AdminPage({html, messages}),
+  admin: AdminPage({html, messages, form: AdminForm({html, messages})}),
   notFound: NotFoundPage({html, messages}),
 };
 
@@ -283,7 +287,6 @@ ScreenRoutes({
   template,
   pages: screens,
   localInstant: LocalInstant({time}),
-  messages,
   timeText: instantText.textOf,
 }).mount(handler);
 

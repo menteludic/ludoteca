@@ -16,7 +16,7 @@ const PAGE_OK = 200;
 
 /** The dependencies the screens need. */
 const NEEDED = ['events', 'auth', 'users', 'cookie', 'sessionCookie', 'clock', 'template',
-  'pages', 'localInstant', 'messages', 'timeText'];
+  'pages', 'localInstant', 'timeText'];
 
 /** Roles allowed to see the administration. */
 const ADMIN_ROLES = ['event_admin', 'app_admin'];
@@ -41,8 +41,6 @@ const NUMBERS = ['requestTtlMinutes', 'panelLoansLimit', 'panelRankingLimit'];
  * @property {{login: *, admin: *, notFound: *}} pages Screens.
  * @property {{toIso: (written: string, zone: string) => string | null}} localInstant
  *   Wall clock of a zone as an instant.
- * @property {{problems: {details: Record<string, string>},
- *   web: {admin: Record<string, string>}}} messages Texts.
  * @property {(iso: string, zone: string) => string} timeText Writes an instant.
  */
 
@@ -60,7 +58,7 @@ const ScreenActions = (config) => {
   const {requireAll} = dependencies;
   const deps = requireAll('ScreenActions', NEEDED, config ?? {});
   const {events, auth, users, cookie, sessionCookie, clock, template, pages,
-    localInstant, messages} = deps;
+    localInstant} = deps;
 
   /**
    * Paints one screen as a document.
@@ -158,8 +156,8 @@ const ScreenActions = (config) => {
    * Paints the administration with a draft and its mistakes.
    *
    * @param {import('hono').Context} c Hono context.
-   * @param {{draft?: Record<string, string>, errors?: Record<string, string>}} [extra]
-   *   What to paint besides the list.
+   * @param {{draft?: Record<string, string>, errors?: Array<{field: string, code: string}>,
+   *   refused?: boolean}} [extra] What to paint besides the list.
    * @returns {Response} The page.
    */
   const paintAdmin = (c, extra = {}) => paint(c, pages.admin, {
@@ -171,7 +169,8 @@ const ScreenActions = (config) => {
         endsText: deps.timeText(endsAt, timezone)};
     }),
     draft: extra.draft ?? pages.admin.emptyDraft,
-    errors: extra.errors ?? {},
+    errors: extra.errors ?? [],
+    refused: extra.refused ?? false,
   });
 
   /**
@@ -255,10 +254,8 @@ const ScreenActions = (config) => {
     const created = events.create(draft, person.userId);
 
     if (!created.ok) {
-      const field = created.error.params?.field ?? '';
-      const sentence = messages.problems.details[created.error.code] ?? '';
-
-      return paintAdmin(c, {draft: written, errors: {[field]: sentence}});
+      return paintAdmin(c, {draft: written, errors: created.error.params?.fields ?? [],
+        refused: true});
     }
 
     const zone = /** @type {string} */ (draft.timezone);
