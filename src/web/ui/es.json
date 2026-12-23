@@ -67,7 +67,8 @@
       "email": "Correo",
       "password": "Contraseña",
       "submit": "Entrar",
-      "failed": "El correo o la contraseña no coinciden."
+      "failed": "El correo o la contraseña no coinciden.",
+      "requiredNote": "Los campos marcados con * son obligatorios."
     },
     "admin": {
       "title": "Ludoteca · Eventos",
@@ -97,7 +98,34 @@
       "submit": "Crear el evento",
       "logout": "Salir",
       "publicPage": "Ver la página pública",
-      "refused": "Revisa lo marcado."
+      "refused": "Revisa lo marcado.",
+      "requiredNote": "Los campos marcados con * son obligatorios.",
+      "optional": "Opcional",
+      "summaryHeading": "Revisa lo siguiente",
+      "accessHeading": "Formas de acceso",
+      "zones": ["Europe/Madrid", "Europe/Lisbon", "Atlantic/Canary", "UTC"],
+      "errors": {
+        "REQUIRED": "Este campo es obligatorio.",
+        "NOT_A_DATE": "Escribe una fecha y una hora válidas.",
+        "ENDS_BEFORE_START": "Tiene que ser posterior al inicio.",
+        "UNKNOWN_ZONE": "Esa zona horaria no existe.",
+        "NO_ACCESS": "Deja encendida al menos una forma de acceso.",
+        "OUT_OF_RANGE": "Tiene que estar entre {min} y {max}."
+      },
+      "hints": {
+        "name": "Aparece como título en la página pública.",
+        "description": "Una o dos frases sobre el evento.",
+        "instructions": "En tres pasos, con un ejemplo.",
+        "privacyPolicy": "Solo lo necesario para prestar los juegos.",
+        "startsAt": "Hora local del evento.",
+        "endsAt": "Hora local del evento.",
+        "timezone": "Por ejemplo, Europe/Madrid.",
+        "requestTtlMinutes": "Entre 1 y 120 minutos.",
+        "panelLoansLimit": "Entre 1 y 20.",
+        "panelRankingLimit": "Entre 1 y 20.",
+        "access": "Deja al menos una encendida.",
+        "slotStart": "Opcional: puedes añadir más franjas después."
+      }
     }
   }
 }

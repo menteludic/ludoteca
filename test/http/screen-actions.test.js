@@ -5,6 +5,7 @@ import {Dependencies} from '../../src/domain/dependencies.js';
 import {LocalInstant} from '../../src/domain/local-instant.js';
 import {ScreenActions} from '../../src/http/screen-actions.js';
 import {JsDate} from '../../src/infra/time/js-date.js';
+import {AdminForm} from '../../src/web/admin-form.js';
 import {AdminPage} from '../../src/web/admin-page.js';
 import {Html} from '../../src/web/html.js';
 import {LoginPage} from '../../src/web/login-page.js';
@@ -33,7 +34,12 @@ const messages = {
       ttl: 'Minutos', panel: 'Préstamos', ranking: 'Puestos',
       allowLocal: 'Cuenta local', allowGoogle: 'Google', allowFacebook: 'Facebook',
       slotHeading: 'Primera franja', slotStarts: 'Abre', slotEnds: 'Cierra',
-      submit: 'Crear el evento', logout: 'Salir', refused: 'Revisa lo marcado.'},
+      submit: 'Crear el evento', logout: 'Salir', refused: 'Revisa lo marcado.',
+      requiredNote: 'Los campos con * son obligatorios.', optional: 'Opcional',
+      summaryHeading: 'Revisa lo siguiente', accessHeading: 'Formas de acceso',
+      zones: ['Europe/Madrid'],
+      errors: {REQUIRED: 'Este campo es obligatorio.'},
+      hints: {name: 'Aparece en la página pública.'}},
     notFound: {title: 'No encontrado', heading: 'Esa página no existe', lead: 'Puede que esté mal.',
       back: 'Ir a la principal'},
   },
@@ -41,7 +47,7 @@ const messages = {
 
 const pages = {
   login: LoginPage({html, messages}),
-  admin: AdminPage({html, messages}),
+  admin: AdminPage({html, messages, form: AdminForm({html, messages})}),
   notFound: NotFoundPage({html, messages}),
 };
 
@@ -213,7 +219,8 @@ test('the form becomes the draft, with the times read in the zone of the event',
 
 test('a refusal from the rules paints the form with the sentence next to its field', async () => {
   const {actions} = fixture({
-    create: {ok: false, error: {code: 'VALIDATION', params: {field: 'name'}}},
+    create: {ok: false, error: {code: 'VALIDATION',
+      params: {field: 'name', fields: [{field: 'name', code: 'REQUIRED'}]}}},
   });
   let painted = '';
 
@@ -232,7 +239,8 @@ test('a refusal from the rules paints the form with the sentence next to its fie
     },
   }));
 
-  assert.match(painted, /Hay un dato que no vale/);
+  assert.match(painted, /Este campo es obligatorio/);
+  assert.match(painted, /href="#name"/);
   assert.match(painted, /role="alert"/);
 });
 

@@ -1,14 +1,16 @@
 /**
- * What an event may be, before it is written (RF-301, RF-302, RF-309, RF-310).
+ * What an event may be, before it is written (RF-301, RF-309, RF-310).
  *
- * The form can be filled in any order and the answer has to name the field that
- * is wrong, so every question returns the name of the one it refuses or `null`.
- * The screen paints that name beside the input; the use case turns it into the
- * `VALIDATION` answer with its field.
+ * The form can be filled in any order, so the rules answer with every field
+ * that is wrong and the code of the reason, in the order the form shows them:
+ * the screen paints each sentence next to its input and lists them all in the
+ * summary above the form. A refusal names the input (`startsAt`, `access`,
+ * `requestTtlMinutes`), never an internal rule, so the screen never has to map
+ * one name to another.
  *
- * The two rules that are not obvious live here: at least one way of signing in
- * has to stay on (RN-28), and two slots of the same event cannot share a moment
- * (RF-302), though they may touch at the edge.
+ * The rule that is not obvious lives here: at least one way of signing in has
+ * to stay on (RN-28). When a window fits is a separate question, in
+ * `event-slots.js`.
  */
 
 import * as R from 'ramda';
@@ -21,6 +23,14 @@ const MIN_PANEL = 1;
 const MAX_PANEL = 20;
 /** An instant that always exists, used only to ask whether a zone is known. */
 const ANY_INSTANT = 0;
+
+/** The codes of the reasons a draft is refused for; the screen has one sentence each. */
+const REQUIRED = 'REQUIRED';
+const NOT_A_DATE = 'NOT_A_DATE';
+const ENDS_BEFORE_START = 'ENDS_BEFORE_START';
+const UNKNOWN_ZONE = 'UNKNOWN_ZONE';
+const NO_ACCESS = 'NO_ACCESS';
+const OUT_OF_RANGE = 'OUT_OF_RANGE';
 
 /**
  * @typedef {object} Draft
@@ -40,14 +50,22 @@ const ANY_INSTANT = 0;
  */
 
 /**
+ * @typedef {object} Refusal
+ * @property {string} field Input that has to be corrected.
+ * @property {string} code Reason, key of the sentence the screen paints.
+ * @property {{min?: number, max?: number}} [params] Values the sentence needs.
+ */
+
+/**
+ * @typedef {[holds: (draft: Draft) => boolean, refusal: (draft: Draft) => Refusal]} Rule
+ */
+
+/**
  * Builds the rules of an event.
  *
  * @param {{time: import('../infra/time/js-date.js').Calendar}} config Calendar,
  *   injected so the comparisons do not name a global.
- * @returns {{refuseOf: (draft: *) => string | null,
- *   slotRefusal: (event: {startsAt: string, endsAt: string},
- *   slots: {startsAt: string, endsAt: string}[],
- *   candidate: {startsAt: string, endsAt: string}) => string | null}} Frozen module.
+ * @returns {{refusals: (draft: *) => Refusal[]}} Frozen module.
  */
 const EventConfig = (config) => {
   if (config === undefined || config.time === undefined) {
@@ -104,140 +122,126 @@ const EventConfig = (config) => {
     }
   };
 
+  const hasNoName = (/** @type {Draft} */ draft) => !isText(draft.name);
+  const hasNoDescription = (/** @type {Draft} */ draft) => !isText(draft.description);
+  const hasNoInstructions = (/** @type {Draft} */ draft) => !isText(draft.instructions);
+  const hasNoPrivacyPolicy = (/** @type {Draft} */ draft) => !isText(draft.privacyPolicy);
+
   /**
-   * Tells whether the event ends after it starts.
+   * Tells whether the start does not read as a date.
    *
    * @param {Draft} draft Fields of the event.
-   * @returns {boolean} True when both read as instants and the order is right.
+   * @returns {boolean} True when it is not an instant.
    */
-  const datesAreOrdered = (draft) => isInstant(draft.startsAt)
+  const startsAtIsNotADate = (draft) => !isInstant(draft.startsAt);
+
+  /**
+   * Tells whether the end does not read as a date.
+   *
+   * @param {Draft} draft Fields of the event.
+   * @returns {boolean} True when it is not an instant.
+   */
+  const endsAtIsNotADate = (draft) => !isInstant(draft.endsAt);
+
+  /**
+   * Tells whether the event ends at or before it starts, both being dates.
+   *
+   * @param {Draft} draft Fields of the event.
+   * @returns {boolean} True when the order is wrong.
+   */
+  const endsAtIsNotAfterStartsAt = (draft) => isInstant(draft.startsAt)
     && isInstant(draft.endsAt)
-    && time.toMs(draft.endsAt) > time.toMs(draft.startsAt);
+    && time.toMs(draft.endsAt) <= time.toMs(draft.startsAt);
 
   /**
-   * Tells whether some way of signing in is on (RN-28).
+   * Tells whether the calendar does not know the zone.
    *
    * @param {Draft} draft Fields of the event.
-   * @returns {boolean} True when at least one way in is on.
+   * @returns {boolean} True when the zone is unknown.
    */
-  const hasAnAccess = (draft) => draft.allowLocal === true
-    || draft.allowGoogle === true
-    || draft.allowFacebook === true;
+  const timezoneIsUnknown = (draft) => !isZone(draft.timezone);
 
   /**
-   * Tells whether a draft came without a name.
+   * Tells whether no way of signing in is left on (RN-28).
    *
    * @param {Draft} draft Fields of the event.
-   * @returns {boolean} True when there is nothing to show.
+   * @returns {boolean} True when every way in is off.
    */
-  const hasNoName = (draft) => !isText(draft.name);
+  const hasNoAccess = (draft) => draft.allowLocal !== true && draft.allowGoogle !== true
+    && draft.allowFacebook !== true;
 
   /**
-   * Tells whether a draft came without a description.
+   * Tells whether the blocking time is outside its range.
    *
    * @param {Draft} draft Fields of the event.
-   * @returns {boolean} True when there is nothing to show.
+   * @returns {boolean} True when it is out of range.
    */
-  const hasNoDescription = (draft) => !isText(draft.description);
+  const ttlIsOutOfRange = (draft) => !isBetween(MIN_TTL, MAX_TTL, draft.requestTtlMinutes);
 
   /**
-   * Tells whether a draft came without instructions.
+   * Tells whether the loans limit of the panel is outside its range.
    *
    * @param {Draft} draft Fields of the event.
-   * @returns {boolean} True when there is nothing to show.
+   * @returns {boolean} True when it is out of range.
    */
-  const hasNoInstructions = (draft) => !isText(draft.instructions);
+  const loansLimitIsOutOfRange = (draft) => !isBetween(MIN_PANEL, MAX_PANEL, draft.panelLoansLimit);
 
   /**
-   * Tells whether a draft came without a privacy policy.
+   * Tells whether the ranking limit of the panel is outside its range.
    *
    * @param {Draft} draft Fields of the event.
-   * @returns {boolean} True when there is nothing to show.
+   * @returns {boolean} True when it is out of range.
    */
-  const hasNoPrivacyPolicy = (draft) => !isText(draft.privacyPolicy);
+  const rankingLimitIsOutOfRange = (draft) => !isBetween(MIN_PANEL, MAX_PANEL,
+    draft.panelRankingLimit);
 
   /**
-   * The questions a draft is asked, in the order the form shows them.
+   * The rules a draft is asked, in the order the form shows them.
    *
-   * Each one has a name, and each one answers the field it refuses: this is the
-   * table the screen reads, read from top to bottom.
+   * Each one is a question and the refusal it answers when the question is
+   * true: the screen reads the list top to bottom, so the summary and the form
+   * agree on the order.
    *
-   * @type {Array<[(draft: Draft) => boolean, (draft: Draft) => string | null]>}
+   * @type {Rule[]}
    */
-  const REFUSALS = [
-    [hasNoName, R.always('name')],
-    [hasNoDescription, R.always('description')],
-    [hasNoInstructions, R.always('instructions')],
-    [hasNoPrivacyPolicy, R.always('privacyPolicy')],
-    [(draft) => !datesAreOrdered(draft), R.always('dates')],
-    [(draft) => !isZone(draft.timezone), R.always('timezone')],
-    [(draft) => !hasAnAccess(draft), R.always('access')],
-    [(draft) => !isBetween(MIN_TTL, MAX_TTL, draft.requestTtlMinutes), R.always('requestTtl')],
-    [(draft) => !isBetween(MIN_PANEL, MAX_PANEL, draft.panelLoansLimit), R.always('panelLoans')],
-    [(draft) => !isBetween(MIN_PANEL, MAX_PANEL, draft.panelRankingLimit),
-      R.always('panelRanking')],
-    [R.T, R.always(null)],
+  const RULES = [
+    [hasNoName, R.always({field: 'name', code: REQUIRED})],
+    [hasNoDescription, R.always({field: 'description', code: REQUIRED})],
+    [hasNoInstructions, R.always({field: 'instructions', code: REQUIRED})],
+    [hasNoPrivacyPolicy, R.always({field: 'privacyPolicy', code: REQUIRED})],
+    [startsAtIsNotADate, R.always({field: 'startsAt', code: NOT_A_DATE})],
+    [endsAtIsNotADate, R.always({field: 'endsAt', code: NOT_A_DATE})],
+    [endsAtIsNotAfterStartsAt, R.always({field: 'endsAt', code: ENDS_BEFORE_START})],
+    [timezoneIsUnknown, R.always({field: 'timezone', code: UNKNOWN_ZONE})],
+    [hasNoAccess, R.always({field: 'access', code: NO_ACCESS})],
+    [ttlIsOutOfRange, R.always({field: 'requestTtlMinutes', code: OUT_OF_RANGE,
+      params: {min: MIN_TTL, max: MAX_TTL}})],
+    [loansLimitIsOutOfRange, R.always({field: 'panelLoansLimit', code: OUT_OF_RANGE,
+      params: {min: MIN_PANEL, max: MAX_PANEL}})],
+    [rankingLimitIsOutOfRange, R.always({field: 'panelRankingLimit', code: OUT_OF_RANGE,
+      params: {min: MIN_PANEL, max: MAX_PANEL}})],
   ];
 
   /**
-   * Refuses a draft, naming the field, or says it is fine.
+   * Refuses a draft, field by field, or says it is fine.
    *
    * @param {*} draft Anything that arrived from the form.
-   * @returns {string | null} The field, or `null`.
+   * @returns {Refusal[]} One refusal per field that is wrong, in form order.
    */
-  const refuseOf = (draft) => /** @type {string | null} */ (
-    R.cond(REFUSALS)(/** @type {Draft} */ (draft ?? {})));
+  const refusals = (draft) => {
+    const given = /** @type {Draft} */ (draft ?? {});
+    const holds = (/** @type {Rule} */ rule) => rule[0](given);
+    const asRefusal = (/** @type {Rule} */ rule) => rule[1](given);
 
-  /**
-   * Tells whether a slot sits inside an event and lasts a positive time.
-   *
-   * @param {{startsAt: *, endsAt: *}} event The event.
-   * @param {{startsAt: *, endsAt: *}} candidate Slot to place.
-   * @returns {boolean} True when it fits.
-   */
-  const fitsInside = (event, candidate) => {
-    const start = time.toMs(candidate?.startsAt);
-    const end = time.toMs(candidate?.endsAt);
-
-    return Number.isFinite(start) && Number.isFinite(end)
-      && start < end
-      && start >= time.toMs(event.startsAt)
-      && end <= time.toMs(event.endsAt);
+    return R.map(asRefusal, R.filter(holds, RULES));
   };
 
-  /**
-   * Tells whether two slots share a moment. Touching at the edge is allowed.
-   *
-   * @param {{startsAt: *, endsAt: *}} a One slot.
-   * @param {{startsAt: *, endsAt: *}} b The other.
-   * @returns {boolean} True when they overlap.
-   */
-  const overlaps = (a, b) => time.toMs(a.startsAt) < time.toMs(b.endsAt)
-    && time.toMs(b.startsAt) < time.toMs(a.endsAt);
-
-  /**
-   * Refuses a slot, naming what is wrong with it, or accepts it.
-   *
-   * @param {{startsAt: string, endsAt: string}} event Event that owns the slot.
-   * @param {{startsAt: string, endsAt: string}[]} slots The slots it already has.
-   * @param {{startsAt: string, endsAt: string}} candidate Slot to place.
-   * @returns {string | null} `slotOutside`, `slotOverlap` or `null`.
-   */
-  const slotRefusal = (event, slots, candidate) => R.cond([
-    [() => !fitsInside(event, candidate), R.always('slotOutside')],
-    [() => (slots ?? []).some((one) => overlaps(one, candidate)), R.always('slotOverlap')],
-    [R.T, R.always(null)],
-  ])();
-
-  return Object.freeze({refuseOf, slotRefusal});
+  return Object.freeze({refusals});
 };
 
 /**
  * @typedef {object} EventConfigShape
- * @property {(draft: *) => string | null} refuseOf
- * @property {(event: {startsAt: string, endsAt: string},
- *   slots: {startsAt: string, endsAt: string}[],
- *   candidate: {startsAt: string, endsAt: string}) => string | null} slotRefusal
+ * @property {(draft: *) => Refusal[]} refusals
  */
 
 export {EventConfig};

@@ -270,3 +270,40 @@ JavaScript en un pabellón con mala cobertura.
 **Consecuencia.** Las rutas JSON (`/events`, `/events/:id`…) siguen siendo la API;
 las pantallas viven aparte (`/login`, `/admin/events`). Comparten los mismos casos
 de uso, no la forma de responder.
+
+## ADR-027 · Las pantallas guían, validan en el navegador y resumen sus errores
+
+**Contexto.** El alta de evento no decía qué campos eran obligatorios ni qué
+esperaba de cada uno, y un rechazo pintaba un único mensaje genérico junto a un
+campo —a veces en ninguno, porque el nombre que devolvía el dominio (`dates`,
+`requestTtl`) no coincidía con el del input (`startsAt`, `requestTtlMinutes`).
+
+**Decisión.** Un estándar de pantalla único, aplicado a todas:
+
+- **La etiqueta dice si el campo es obligatorio** (asterisco, con una nota que lo
+  explica) y cada campo lleva una ayuda breve de lo que espera.
+- **El navegador valida primero** con atributos nativos (`required`, `min`, `max`,
+  `step`, `type`, `autocomplete`): es validación de frontend sin JavaScript, y
+  respeta el ADR-026. El servidor valida siempre: es la fuente de verdad.
+- **El dominio devuelve TODOS los campos que fallan**, cada uno con el código de
+  su motivo (`REQUIRED`, `NOT_A_DATE`, `ENDS_BEFORE_START`, `UNKNOWN_ZONE`,
+  `NO_ACCESS`, `OUT_OF_RANGE`), y el nombre del campo es el del input, nunca un
+  identificador interno.
+- **Un resumen de errores** encabeza el formulario, con un enlace a cada campo, y
+  la frase vuelve a pintarse junto a su campo (`aria-invalid`, `aria-describedby`,
+  `role=alert`). Las frases viven en `es.json`.
+- **El contraste del error cumple AA** también en modo oscuro (antes quedaba en
+  2,0:1, ilegible).
+
+**Alternativa descartada.** Validación en vivo mientras se escribe, con
+JavaScript: contradice el ADR-026 y no aporta en un pabellón con mala cobertura.
+El grupo de formas de acceso (al menos una) no se puede exigir con HTML, así que
+solo lo comprueba el servidor; la ayuda lo dice.
+
+**Consecuencia.** El grupo de errores viaja como `params.fields`
+(`[{field, code}]`); `params.field` sigue llevando el primero, así que la API JSON
+no cambia. El umbral de aceptación de una pantalla: `axe` sin violaciones,
+Lighthouse de accesibilidad 100, contraste AA (7:1 en mostrador) y las cifras de
+RNF-06. `src/web/admin-page.js` se parte en la página (la lista) y el formulario
+(`src/web/admin-form.js`), y las reglas de las franjas salen a
+`src/domain/event-slots.js`.
