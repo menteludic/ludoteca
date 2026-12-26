@@ -27,7 +27,8 @@ const HALF_DAY_MS = 43_200_000;
  * Builds the reader of wall clocks.
  *
  * @param {LocalInstantConfig} config Calendar, injected.
- * @returns {{toIso: (written: string, zone: string) => string | null}} Frozen module.
+ * @returns {{toIso: (written: string, zone: string) => string | null,
+ *   toWritten: (iso: string, zone: string) => string | null}} Frozen module.
  */
 const LocalInstant = (config) => {
   if (config === undefined || config.time === undefined) {
@@ -101,7 +102,36 @@ const LocalInstant = (config) => {
     return time.toIso(exact ?? Math.max(...candidates));
   };
 
-  return Object.freeze({toIso});
+  /**
+   * Reads one part of a formatted instant, as it was written.
+   *
+   * @param {Array<{type: string, value: string}>} parts Formatted parts.
+   * @param {string} type Kind of part.
+   * @returns {string} Its text, zero-padded as the formatter wrote it.
+   */
+  const textOf = (parts, type) => parts.find((part) => part.type === type)?.value ?? '';
+
+  /**
+   * Writes an instant as the wall clock of a zone, the text a `datetime-local`
+   * field shows: `YYYY-MM-DDTHH:mm`. It is the reverse of `toIso`, and the only
+   * thing the administration needs to pre-fill the form with what is stored.
+   *
+   * @param {string} iso Instant.
+   * @param {string} zone IANA zone name of the event.
+   * @returns {string | null} The text, or `null` when the instant cannot be read.
+   */
+  const toWritten = (iso, zone) => {
+    const ms = time.toMs(iso);
+
+    if (!Number.isFinite(ms)) return null;
+
+    const parts = time.formatParts(ms, zone);
+
+    return `${textOf(parts, 'year')}-${textOf(parts, 'month')}-${textOf(parts, 'day')}`
+      + `T${textOf(parts, 'hour')}:${textOf(parts, 'minute')}`;
+  };
+
+  return Object.freeze({toIso, toWritten});
 };
 
 export {LocalInstant};

@@ -208,13 +208,33 @@ test('the form becomes the draft, with the times read in the zone of the event',
     redirect: (path, code) => ({path, code}),
   }));
 
-  assert.equal(answer.path, '/events/e1');
+  assert.equal(answer.path, '/admin/events/e1');
   assert.equal(seen.created[0].draft.startsAt, '2026-12-19T08:00:00.000Z');
   assert.equal(seen.created[0].draft.allowLocal, true);
   assert.equal(seen.created[0].createdBy, 'u1');
   assert.deepEqual(seen.slots[0].slot, {
     startsAt: '2026-12-19T09:00:00.000Z', endsAt: '2026-12-19T13:00:00.000Z',
   });
+});
+
+test('an event created without a first window is written without a window', async () => {
+  const {actions, seen} = fixture();
+
+  const answer = await actions.handleAdminCreate(/** @type {any} */ ({
+    req: {
+      header: (name) => (name === 'cookie' ? 'ludoteca_session=tok-1' : null),
+      parseBody: async () => ({
+        name: 'Feria', description: 'Una tarde', instructions: 'Trae el carné',
+        privacyPolicy: 'Solo el DNI', startsAt: '2026-12-19T09:00', endsAt: '2026-12-19T21:00',
+        timezone: 'Europe/Madrid', requestTtlMinutes: '15', panelLoansLimit: '5',
+        panelRankingLimit: '5', allowLocal: 'on',
+      }),
+    },
+    redirect: (path, code) => ({path, code}),
+  }));
+
+  assert.equal(answer.path, '/admin/events/e1');
+  assert.equal(seen.slots.length, 0);
 });
 
 test('a refusal from the rules paints the form with the sentence next to its field', async () => {

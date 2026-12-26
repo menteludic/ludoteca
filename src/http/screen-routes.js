@@ -1,3 +1,4 @@
+import {EventScreens} from './event-screens.js';
 import {ScreenActions} from './screen-actions.js';
 
 /** Status that says the same address has moved, for a browser that guessed it. */
@@ -19,6 +20,7 @@ const MOVED = 302;
  */
 const ScreenRoutes = (config) => {
   const actions = /** @type {Record<string, Function>} */ (ScreenActions(config));
+  const events = /** @type {Record<string, Function>} */ (EventScreens(config));
 
   /**
    * Sends the root to the administration: the person who types the address is
@@ -50,6 +52,12 @@ const ScreenRoutes = (config) => {
     app.post('/logout', asRoute(actions.handleLogout));
     app.get('/admin/events', asRoute(actions.handleAdminList));
     app.post('/admin/events', asRoute(actions.handleAdminCreate));
+    app.get('/admin/events/:id', asRoute(events.handleAdminEvent));
+    app.post('/admin/events/:id', asRoute(events.handleAdminUpdate));
+    app.post('/admin/events/:id/slots', asRoute(events.handleAdminAddSlot));
+    app.post('/admin/events/:id/slots/:slotId', asRoute(events.handleAdminRemoveSlot));
+    app.post('/admin/events/:id/close', asRoute(events.handleAdminClose));
+    app.post('/admin/events/:id/reopen', asRoute(events.handleAdminReopen));
 
     return app;
   };

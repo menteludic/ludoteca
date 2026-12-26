@@ -1,16 +1,17 @@
 /**
- * The form that writes a new event (RF-301, RF-309, RF-310).
+ * The form that writes an event, whether it is new or being edited (RF-301,
+ * RF-309, RF-310).
  *
  * It guides before it refuses: every label says whether the field is required,
- * each one carries a hint of what it expects and the rules the browser can
- * check on its own, and a refusal is listed in a summary at the top whose lines
- * link to their field. The browser refuses what it can, the server refuses the
- * rest (the group of ways of signing in, which the browser cannot require), and
- * the same sentences describe both.
+ * each one carries a hint of what it expects and the rules the browser can check
+ * on its own, and a refusal is listed in a summary at the top whose lines link
+ * to their field. The browser refuses what it can, the server refuses the rest
+ * (the group of ways of signing in, which the browser cannot require), and the
+ * same sentences describe both.
  *
- * The module paints, it does not decide: the fields that are wrong and the code
- * of the reason for each arrive from the rules; this module only turns a code
- * into the sentence of the catalogue.
+ * Where the form posts, what its heading says and whether it asks for the first
+ * window arrive in the view: the alta and the edition share every field and
+ * differ only in those three.
  */
 
 /**
@@ -20,22 +21,37 @@
  * @property {{min?: number, max?: number}} [params] Values the sentence needs.
  */
 /**
- * @typedef {object} AdminView
+ * @typedef {object} AdminFormView
  * @property {Record<string, string>} draft What was typed, kept after a refusal.
  * @property {Refusal[]} errors Every field the rules refused, in form order.
  * @property {boolean} refused True when the rules refused the draft.
+ * @property {string} [action] Where the form posts.
+ * @property {string} [heading] Heading above the form.
+ * @property {string} [submit] Text of the button.
+ * @property {boolean} [withFirstSlot] True to ask for the first window.
  */
+/**
+ * @typedef {object} FieldRow
+ * @property {string} name Input name.
+ * @property {string} label Its label.
+ * @property {string} [kind] Input type, or `area` for a textarea.
+ * @property {Record<string, string>} [rules] Native rules the input carries.
+ * @property {boolean} [isRequired] False when the rules allow it empty.
+ */
+
+/** Where the form of a new event posts. */
+const CREATE_ACTION = '/admin/events';
 
 /** The rules the number fields carry, so the browser refuses before the server. */
 const TTL_RULES = {min: '1', max: '120', step: '1'};
 const PANEL_RULES = {min: '1', max: '20', step: '1'};
 
 /**
- * Builds the form of a new event.
+ * Builds the form of an event.
  *
  * @param {{html: {h: Function},
  *   messages: {web: {admin: Record<string, *>}}}} config Texts and nodes.
- * @returns {{body: (view: AdminView) => *}} Frozen module.
+ * @returns {{body: (view: AdminFormView) => *}} Frozen module.
  */
 const AdminForm = (config) => {
   if (config === undefined || config.html === undefined || config.messages === undefined) {
@@ -58,12 +74,38 @@ const AdminForm = (config) => {
   const zones = /** @type {string[]} */ (texts.zones ?? []);
 
   /**
-   * Reads the help of a field.
+   * The fields of the event, in the order the form shows them.
    *
-   * @param {string} name Field.
-   * @returns {string} Its hint, or nothing.
+   * @type {FieldRow[]}
    */
-  const hintOf = (name) => hints[name] ?? '';
+  const FIELDS = [
+    {name: 'name', label: text('name')},
+    {name: 'description', label: text('description'), kind: 'area'},
+    {name: 'instructions', label: text('instructions'), kind: 'area'},
+    {name: 'privacyPolicy', label: text('privacy'), kind: 'area'},
+    {name: 'startsAt', label: text('starts'), kind: 'datetime-local'},
+    {name: 'endsAt', label: text('ends'), kind: 'datetime-local'},
+    {name: 'timezone', label: text('timezone'), rules: {list: 'zones'}},
+    {name: 'requestTtlMinutes', label: text('ttl'), kind: 'number', rules: TTL_RULES},
+    {name: 'panelLoansLimit', label: text('panel'), kind: 'number', rules: PANEL_RULES},
+    {name: 'panelRankingLimit', label: text('ranking'), kind: 'number', rules: PANEL_RULES},
+  ];
+
+  /** The optional first window, asked only when the event is being created. */
+  const SLOT_FIELDS = /** @type {FieldRow[]} */ ([
+    {name: 'slotStart', label: text('slotStarts'), kind: 'datetime-local', isRequired: false},
+    {name: 'slotEnd', label: text('slotEnds'), kind: 'datetime-local', isRequired: false},
+  ]);
+
+  /** The label each field carries, so the summary can name it. */
+  const LABELS = /** @type {Record<string, string>} */ ({
+    ...Object.fromEntries(FIELDS.map((row) => [row.name, row.label])),
+    access: text('accessHeading'),
+  });
+
+  const hintOf = (/** @type {string} */ name) => hints[name] ?? '';
+
+  const labelOf = (/** @type {string} */ field) => LABELS[field] ?? '';
 
   /**
    * Fills the holes of a sentence of the catalogue.
@@ -82,29 +124,6 @@ const AdminForm = (config) => {
    * @returns {string} The sentence.
    */
   const sentenceOf = (error) => filled(reasons[error.code] ?? '', error.params ?? {});
-
-  /** The label each field carries, so the summary can name it. */
-  const LABELS = /** @type {Record<string, string>} */ ({
-    name: text('name'),
-    description: text('description'),
-    instructions: text('instructions'),
-    privacyPolicy: text('privacy'),
-    startsAt: text('starts'),
-    endsAt: text('ends'),
-    timezone: text('timezone'),
-    requestTtlMinutes: text('ttl'),
-    panelLoansLimit: text('panel'),
-    panelRankingLimit: text('ranking'),
-    access: text('accessHeading'),
-  });
-
-  /**
-   * Reads the label of a field.
-   *
-   * @param {string} field Input name.
-   * @returns {string} Its label, or nothing when it has none.
-   */
-  const labelOf = (field) => LABELS[field] ?? '';
 
   /**
    * Finds the refusal of a field, when the rules refused it.
@@ -148,9 +167,7 @@ const AdminForm = (config) => {
   /**
    * Builds one labelled field with its help, its rules and its mistake.
    *
-   * @param {{name: string, label: string, kind?: string, value: string,
-   *   errors: Refusal[], isRequired?: boolean,
-   *   rules?: Record<string, string>}} field Field.
+   * @param {FieldRow & {value: string, errors: Refusal[]}} field Field.
    * @returns {*} The block.
    */
   const fieldOf = ({name, label, kind = 'text', value, errors, isRequired = true, rules = {}}) => {
@@ -179,13 +196,8 @@ const AdminForm = (config) => {
     ]);
   };
 
-  /**
-   * Builds one checkbox.
-   *
-   * @param {{name: string, label: string, checked: boolean}} box Box.
-   * @returns {*} The block.
-   */
-  const boxOf = ({name, label, checked}) => h('div.field.check', [
+  const boxOf = (/** @type {{name: string, label: string, checked: boolean}} */
+    {name, label, checked}) => h('div.field.check', [
     h('input', {attrs: {id: name, name, type: 'checkbox', value: 'on',
       ...(checked ? {checked: 'checked'} : {})}}),
     h('label', {attrs: {for: name}}, label),
@@ -220,13 +232,8 @@ const AdminForm = (config) => {
     ]);
   };
 
-  /**
-   * Builds one line of the summary: the label of the field and its sentence.
-   *
-   * @param {Refusal} error One refusal.
-   * @returns {*} The line.
-   */
-  const summaryLineOf = (error) => h('li', h('a', {attrs: {href: `#${error.field}`}},
+  const summaryLineOf = (/** @type {Refusal} */ error) => h('li', h('a',
+    {attrs: {href: `#${error.field}`}},
     `${labelOf(error.field)}: ${sentenceOf(error)}`));
 
   /**
@@ -242,55 +249,40 @@ const AdminForm = (config) => {
     h('ul', errors.map(summaryLineOf)),
   ]));
 
-  /**
-   * Builds one option of the list of zones.
-   *
-   * @param {string} zone A zone the calendar knows.
-   * @returns {*} The option.
-   */
-  const zoneOf = (zone) => h('option', {attrs: {value: zone}});
+  const zoneOf = (/** @type {string} */ zone) => h('option', {attrs: {value: zone}});
 
   /**
-   * Builds the section of the form, with what was typed.
+   * Binds the draft and the errors to a table of fields, leaving a function of
+   * the table: both are the same for every row.
    *
-   * @param {AdminView} view What the screen knows.
+   * @param {Record<string, string>} draft What is typed.
+   * @param {Refusal[]} errors The refusals.
+   * @returns {(rows: FieldRow[]) => *[]} The builder of the blocks.
+   */
+  const rowsWith = (draft, errors) => (rows) => rows.map((row) => fieldOf({...row,
+    value: draft[row.name] ?? '', errors}));
+
+  /**
+   * Builds the section of the form, with what is typed.
+   *
+   * @param {AdminFormView} view What the screen knows.
    * @returns {*} The section.
    */
-  const body = ({draft, errors, refused}) => h('section', [
-    h('h2', text('newHeading')),
+  const body = ({draft, errors, refused, action = CREATE_ACTION, heading = text('newHeading'),
+    submit = text('submit'), withFirstSlot = true}) => h('section', [
+    h('h2', heading),
     summaryOf(errors),
     refused && errors.length === 0
       ? h('p.state', {attrs: {'data-open': 'false', role: 'alert'}}, text('refused'))
       : null,
     h('p.note', text('requiredNote')),
-    h('form', {attrs: {method: 'post', action: '/admin/events'}}, [
-      fieldOf({name: 'name', label: text('name'), value: draft.name ?? '', errors}),
-      fieldOf({name: 'description', label: text('description'), kind: 'area',
-        value: draft.description ?? '', errors}),
-      fieldOf({name: 'instructions', label: text('instructions'), kind: 'area',
-        value: draft.instructions ?? '', errors}),
-      fieldOf({name: 'privacyPolicy', label: text('privacy'), kind: 'area',
-        value: draft.privacyPolicy ?? '', errors}),
-      fieldOf({name: 'startsAt', label: text('starts'), kind: 'datetime-local',
-        value: draft.startsAt ?? '', errors}),
-      fieldOf({name: 'endsAt', label: text('ends'), kind: 'datetime-local',
-        value: draft.endsAt ?? '', errors}),
-      fieldOf({name: 'timezone', label: text('timezone'), value: draft.timezone ?? '',
-        errors, rules: {list: 'zones'}}),
+    h('form', {attrs: {method: 'post', action}}, [
+      ...rowsWith(draft, errors)(FIELDS),
       h('datalist', {attrs: {id: 'zones'}}, zones.map(zoneOf)),
-      fieldOf({name: 'requestTtlMinutes', label: text('ttl'), kind: 'number',
-        value: draft.requestTtlMinutes ?? '', errors, rules: TTL_RULES}),
-      fieldOf({name: 'panelLoansLimit', label: text('panel'), kind: 'number',
-        value: draft.panelLoansLimit ?? '', errors, rules: PANEL_RULES}),
-      fieldOf({name: 'panelRankingLimit', label: text('ranking'), kind: 'number',
-        value: draft.panelRankingLimit ?? '', errors, rules: PANEL_RULES}),
       accessOf({draft, errors}),
-      h('h3', text('slotHeading')),
-      fieldOf({name: 'slotStart', label: text('slotStarts'), kind: 'datetime-local',
-        value: draft.slotStart ?? '', errors, isRequired: false}),
-      fieldOf({name: 'slotEnd', label: text('slotEnds'), kind: 'datetime-local',
-        value: draft.slotEnd ?? '', errors, isRequired: false}),
-      h('p', h('button', {attrs: {type: 'submit'}}, text('submit'))),
+      ...(withFirstSlot ? [h('h3', text('slotHeading')),
+        ...rowsWith(draft, errors)(SLOT_FIELDS)] : []),
+      h('p', h('button', {attrs: {type: 'submit'}}, submit)),
     ]),
   ]);
 
