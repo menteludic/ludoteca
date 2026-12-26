@@ -160,6 +160,49 @@ test('the form and the page say what they need when a piece does not arrive', ()
   assert.throws(() => AdminPage(/** @type {any} */ ({})), /needs the html helpers/);
 });
 
+test('a draft that arrived empty still paints every field', () => {
+  const page = AdminPage({html, messages, form: AdminForm({html, messages})});
+  const document = documentOf(page, adminViewOf(page, {draft: {}}));
+
+  for (const name of ['name', 'description', 'instructions', 'privacyPolicy', 'startsAt',
+    'endsAt', 'timezone', 'requestTtlMinutes', 'panelLoansLimit', 'panelRankingLimit',
+    'slotStart', 'slotEnd']) {
+    assert.match(document, new RegExp(`name="${name}"`), name);
+  }
+});
+
+test('the boxes of accesses read what the form sent', () => {
+  const page = AdminPage({html, messages, form: AdminForm({html, messages})});
+  const document = documentOf(page, adminViewOf(page, {
+    draft: {...page.emptyDraft, allowLocal: 'off', allowGoogle: 'on', allowFacebook: 'on'},
+  }));
+
+  assert.match(document, /id="allowGoogle"[^>]*checked/);
+  assert.match(document, /id="allowFacebook"[^>]*checked/);
+  assert.equal(document.includes('id="allowLocal" checked'), false);
+});
+
+test('the group of accesses shows its help when the catalogue carries one', () => {
+  const withHints = {web: {...messages.web, admin: {...messages.web.admin,
+    hints: {...messages.web.admin.hints, access: 'Deja al menos una encendida.'}}}};
+  const page = AdminPage({html, messages: withHints,
+    form: AdminForm({html, messages: withHints})});
+  const document = documentOf(page, adminViewOf(page));
+
+  assert.match(document, /Deja al menos una encendida/);
+});
+
+test('a field the form does not know, and a code without a sentence, still paint', () => {
+  const page = AdminPage({html, messages, form: AdminForm({html, messages})});
+  const document = documentOf(page, adminViewOf(page, {
+    errors: [{field: 'unknownField', code: 'SOMETHING_NEW'}],
+    refused: true,
+  }));
+
+  assert.match(document, /Revisa lo siguiente/);
+  assert.match(document, /href="#unknownField"/);
+});
+
 test('the missing page says nothing about what exists behind the door', () => {
   const page = NotFoundPage({html, messages});
   const document = documentOf(page, undefined);
