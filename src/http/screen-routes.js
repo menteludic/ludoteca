@@ -1,3 +1,4 @@
+import {CatalogueScreens} from './catalogue-screens.js';
 import {EventScreens} from './event-screens.js';
 import {ScreenActions} from './screen-actions.js';
 
@@ -21,6 +22,7 @@ const MOVED = 302;
 const ScreenRoutes = (config) => {
   const actions = /** @type {Record<string, Function>} */ (ScreenActions(config));
   const events = /** @type {Record<string, Function>} */ (EventScreens(config));
+  const catalogue = /** @type {Record<string, Function>} */ (CatalogueScreens(config));
 
   /**
    * Sends the root to the administration: the person who types the address is
@@ -58,6 +60,11 @@ const ScreenRoutes = (config) => {
     app.post('/admin/events/:id/slots/:slotId', asRoute(events.handleAdminRemoveSlot));
     app.post('/admin/events/:id/close', asRoute(events.handleAdminClose));
     app.post('/admin/events/:id/reopen', asRoute(events.handleAdminReopen));
+    app.get('/admin/catalogue', asRoute(catalogue.handleCatalogue));
+    app.post('/admin/catalogue', asRoute(catalogue.handleGameCreate));
+    app.get('/admin/catalogue/export', asRoute(catalogue.handleCatalogueExport));
+    app.post('/admin/catalogue/:id/duplicate', asRoute(catalogue.handleGameDuplicate));
+    app.post('/admin/catalogue/:id/retire', asRoute(catalogue.handleGameRetire));
 
     return app;
   };
