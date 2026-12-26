@@ -224,8 +224,47 @@ const Events = (config) => {
     });
   };
 
+  /**
+   * Builds what the administration screen of one event shows: everything its
+   * form edits, its windows with their identifiers, and whether it is open.
+   *
+   * The panel limits, the blocking time and the ways of signing in stay behind
+   * the session, which is why this view exists and the public one does not carry
+   * them.
+   *
+   * @param {string} eventId Event identifier.
+   * @param {string} at Instant the screen is asked at.
+   * @returns {Outcome} The view, or `NOT_FOUND`.
+   */
+  const adminView = (eventId, at) => {
+    const event = events.findById(eventId);
+
+    if (event === null) return fail('NOT_FOUND');
+
+    return ok({
+      id: event.id,
+      name: event.name,
+      description: event.description,
+      instructions: event.instructions,
+      privacyPolicy: event.privacyPolicy,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      timezone: event.timezone,
+      allowLocal: event.allowLocal,
+      allowGoogle: event.allowGoogle,
+      allowFacebook: event.allowFacebook,
+      requestTtlMinutes: event.requestTtlMinutes,
+      panelLoansLimit: event.panelLoansLimit,
+      panelRankingLimit: event.panelRankingLimit,
+      slots: event.slots.map((/** @type {{id: string, startsAt: string, endsAt: string}} */ slot) =>
+        ({id: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt})),
+      state: state.isOpen({event, slots: event.slots, at}) ? 'open' : 'closed',
+      closedByHand: event.manualClosedUntil !== null,
+    });
+  };
+
   return Object.freeze({create, update, addSlot, removeSlot, close, reopen, stateAt, list,
-    publicView});
+    publicView, adminView});
 };
 
 /**
@@ -248,6 +287,7 @@ const Events = (config) => {
  *   needsAttention: boolean}} stateAt
  * @property {(at: string) => object[]} list
  * @property {(eventId: string, at: string) => Outcome} publicView
+ * @property {(eventId: string, at: string) => Outcome} adminView
  */
 
 export {Events};

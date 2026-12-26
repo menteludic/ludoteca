@@ -110,7 +110,9 @@
         "ENDS_BEFORE_START": "Tiene que ser posterior al inicio.",
         "UNKNOWN_ZONE": "Esa zona horaria no existe.",
         "NO_ACCESS": "Deja encendida al menos una forma de acceso.",
-        "OUT_OF_RANGE": "Tiene que estar entre {min} y {max}."
+        "OUT_OF_RANGE": "Tiene que estar entre {min} y {max}.",
+        "slotOutside": "La franja tiene que caer dentro del evento y durar algo.",
+        "slotOverlap": "Esa franja se solapa con otra del mismo evento."
       },
       "hints": {
         "name": "Aparece como título en la página pública.",
@@ -125,6 +127,24 @@
         "panelRankingLimit": "Entre 1 y 20.",
         "access": "Deja al menos una encendida.",
         "slotStart": "Opcional: puedes añadir más franjas después."
+      },
+      "editHeading": "Editar el evento",
+      "save": "Guardar los cambios",
+      "slotsHeading": "Franjas",
+      "noSlots": "Todavía no hay franjas. Añade la primera aquí abajo.",
+      "slotWhen": "Del {from} al {to}",
+      "removeSlot": "Quitar",
+      "addSlot": "Añadir la franja",
+      "openHeading": "Abrir o cerrar",
+      "closeNow": "Cerrar ahora",
+      "closeHint": "Cierra el evento hasta el final de la franja en curso.",
+      "reopenNow": "Reabrir",
+      "reopenHint": "El evento está cerrado a mano. Reábrelo cuando quieras.",
+      "backToList": "Volver a los eventos",
+      "eventTitle": "Ludoteca · {name}",
+      "notices": {
+        "EVENT_CLOSED": "No hay ninguna franja en curso: no hay nada que cerrar.",
+        "NOT_FOUND": "Ese evento ya no existe."
       }
     }
   }

@@ -29,6 +29,7 @@ import {EventPage} from '../web/event-page.js';
 import {LoginPage} from '../web/login-page.js';
 import {AdminPage} from '../web/admin-page.js';
 import {AdminForm} from '../web/admin-form.js';
+import {EventAdminPage} from '../web/event-admin-page.js';
 import {NotFoundPage} from '../web/not-found-page.js';
 import {ScreenRoutes} from '../http/screen-routes.js';
 import {LocalInstant} from '../domain/local-instant.js';
@@ -230,6 +231,7 @@ const template = PageTemplate({html});
 const screens = {
   login: LoginPage({html, messages}),
   admin: AdminPage({html, messages, form: AdminForm({html, messages})}),
+  eventAdmin: EventAdminPage({html, messages, form: AdminForm({html, messages})}),
   notFound: NotFoundPage({html, messages}),
 };
 

@@ -1,36 +1,30 @@
 /**
- * The screens a person uses with a browser: the way in, the events of the
- * organizers and the page that answers an address that is not there.
+ * The screens a person uses with a browser: the way in, and the list of the
+ * events with the alta of a new one.
  *
  * They are separate from the JSON surface on purpose. The JSON surface answers a
  * client with a body and a status; a screen answers a browser with a page and,
  * when the state changed, a redirect — so a form can be posted twice by mistake
  * without writing twice, and the back button does not resend a login.
+ *
+ * The screen of one event lives in `event-screens.js`, and what every screen
+ * shares — how a page is painted, who is asking, how a form is read — in
+ * `screen-support.js`.
  */
 
-/** Status that says the browser should look somewhere else. */
-const SEE_OTHER = 303;
-
-/** Status of a page that is fine to read. */
-const PAGE_OK = 200;
+import {ScreenSupport} from './screen-support.js';
 
 /** The dependencies the screens need. */
-const NEEDED = ['events', 'auth', 'users', 'cookie', 'sessionCookie', 'clock', 'template',
-  'pages', 'localInstant', 'timeText'];
-
-/** Roles allowed to see the administration. */
-const ADMIN_ROLES = ['event_admin', 'app_admin'];
+const NEEDED = ['events', 'auth', 'cookie', 'sessionCookie', 'clock', 'localInstant',
+  'pages', 'timeText'];
 
 /** Where a person goes after signing in. */
 const ADMIN_PATH = '/admin/events';
 
-/** Names of the form fields that become numbers of the draft. */
-const NUMBERS = ['requestTtlMinutes', 'panelLoansLimit', 'panelRankingLimit'];
-
 /**
  * @typedef {object} ScreenActionsConfig
  * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
- * @property {{create: Function, addSlot: Function, list: Function}} events Use cases.
+ * @property {import('../app/events.js').EventsUseShape} events Use cases.
  * @property {{login: Function, logout: Function, session: Function}} auth Sessions.
  * @property {{rolesOf: (userId: string) => string[]}} users Roles.
  * @property {{read: (header: string | null) => string | null}} cookie Session cookie.
@@ -38,9 +32,9 @@ const NUMBERS = ['requestTtlMinutes', 'panelLoansLimit', 'panelRankingLimit'];
  *   clear: () => string}} sessionCookie Header of the session.
  * @property {{nowMs: () => number, toIso: (ms: number) => string}} clock Instants.
  * @property {{render: (parts: {title: string, body: *}) => string}} template Document.
- * @property {{login: *, admin: *, notFound: *}} pages Screens.
- * @property {{toIso: (written: string, zone: string) => string | null}} localInstant
- *   Wall clock of a zone as an instant.
+ * @property {{login: *, admin: *, notFound: *, eventAdmin: *}} pages Screens.
+ * @property {{toIso: (written: string, zone: string) => string | null,
+ *   toWritten: (iso: string, zone: string) => string | null}} localInstant Wall clocks.
  * @property {(iso: string, zone: string) => string} timeText Writes an instant.
  */
 
@@ -57,100 +51,8 @@ const ScreenActions = (config) => {
 
   const {requireAll} = dependencies;
   const deps = requireAll('ScreenActions', NEEDED, config ?? {});
-  const {events, auth, users, cookie, sessionCookie, clock, template, pages,
-    localInstant} = deps;
-
-  /**
-   * Paints one screen as a document.
-   *
-   * @param {import('hono').Context} c Hono context.
-   * @param {*} page Screen that answers a title and a body.
-   * @param {*} view What the screen paints.
-   * @returns {Response} The page.
-   */
-  const paint = (c, page, view) => /** @type {Response} */ (c.html(
-    template.render({title: page.title(view), body: page.body(view)}),
-    /** @type {any} */ (PAGE_OK),
-  ));
-
-  /**
-   * Sends the browser to another address, which is how a form ends.
-   *
-   * @param {import('hono').Context} c Hono context.
-   * @param {string} path Where to go.
-   * @returns {Response} The redirect.
-   */
-  const goTo = (c, path) => c.redirect(path, SEE_OTHER);
-
-  /**
-   * Reads who is asking, without answering anything.
-   *
-   * @param {import('hono').Context} c Hono context.
-   * @returns {{userId: string, isAdmin: boolean} | null} Who it is, or nobody.
-   */
-  const personOf = (c) => {
-    const token = cookie.read(c.req.header('cookie') ?? null);
-    const outcome = auth.session({token: token ?? '', at: clock.nowMs()});
-
-    if (!outcome.ok) return null;
-
-    const roles = users.rolesOf(outcome.value.userId);
-
-    return {userId: outcome.value.userId, isAdmin: ADMIN_ROLES.some((r) => roles.includes(r))};
-  };
-
-  /**
-   * Gets the text of a field of a form, trimmed.
-   *
-   * @param {Record<string, *>} body Parsed form.
-   * @param {string} name Field.
-   * @returns {string} Its text, or nothing.
-   */
-  const textOfField = (body, name) => String(body[name] ?? '').trim();
-
-  /**
-   * Reads the form of a new event as the draft the rules expect.
-   *
-   * @param {Record<string, *>} body Parsed form.
-   * @returns {{draft: Record<string, *>, written: Record<string, string>}} The draft
-   *   and what was typed, to paint it again.
-   */
-  const draftOfForm = (body) => {
-    /** @type {Record<string, string>} */
-    const written = {
-      name: textOfField(body, 'name'),
-      description: textOfField(body, 'description'),
-      instructions: textOfField(body, 'instructions'),
-      privacyPolicy: textOfField(body, 'privacyPolicy'),
-      startsAt: textOfField(body, 'startsAt'),
-      endsAt: textOfField(body, 'endsAt'),
-      timezone: textOfField(body, 'timezone') || 'Europe/Madrid',
-      slotStart: textOfField(body, 'slotStart'),
-      slotEnd: textOfField(body, 'slotEnd'),
-      allowLocal: body.allowLocal === 'on' ? 'on' : 'off',
-      allowGoogle: body.allowGoogle === 'on' ? 'on' : 'off',
-      allowFacebook: body.allowFacebook === 'on' ? 'on' : 'off',
-    };
-
-    NUMBERS.forEach((name) => {
-      written[name] = textOfField(body, name);
-    });
-
-    /** @type {Record<string, *>} */
-    const draft = {
-      ...written,
-      startsAt: localInstant.toIso(written.startsAt, written.timezone) ?? '',
-      endsAt: localInstant.toIso(written.endsAt, written.timezone) ?? '',
-      requestTtlMinutes: Number(written.requestTtlMinutes),
-      panelLoansLimit: Number(written.panelLoansLimit),
-      panelRankingLimit: Number(written.panelRankingLimit),
-      allowLocal: written.allowLocal === 'on',
-      allowGoogle: written.allowGoogle === 'on',
-      allowFacebook: written.allowFacebook === 'on',
-    };
-
-    return {draft, written};
-  };
+  const {events, auth, cookie, sessionCookie, clock, localInstant, pages, timeText} = deps;
+  const {paint, goTo, personOf, textOfField, draftOfForm} = ScreenSupport(config);
 
   /**
    * Paints the administration with a draft and its mistakes.
@@ -165,8 +67,8 @@ const ScreenActions = (config) => {
       const {id, name, state, startsAt, endsAt, timezone} = /** @type {*} */ (event);
 
       return {id, name, state,
-        startsText: deps.timeText(startsAt, timezone),
-        endsText: deps.timeText(endsAt, timezone)};
+        startsText: timeText(startsAt, timezone),
+        endsText: timeText(endsAt, timezone)};
     }),
     draft: extra.draft ?? pages.admin.emptyDraft,
     errors: extra.errors ?? [],
@@ -243,7 +145,7 @@ const ScreenActions = (config) => {
    * Writes the event of the form, with its first window when one was given.
    *
    * @param {import('hono').Context} c Hono context.
-   * @returns {Promise<Response>} The public page, or the form with the mistake.
+   * @returns {Promise<Response>} The screen of the event, or the form with the mistake.
    */
   const handleAdminCreate = async (c) => {
     const person = personOf(c);
@@ -266,7 +168,7 @@ const ScreenActions = (config) => {
       events.addSlot(created.value.id, {startsAt: slotStart, endsAt: slotEnd});
     }
 
-    return goTo(c, `/events/${created.value.id}`);
+    return goTo(c, `/admin/events/${created.value.id}`);
   };
 
   return Object.freeze({

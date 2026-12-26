@@ -92,6 +92,29 @@ const fixture = (events = [SAVED]) => {
   };
 };
 
+test('the screen of one event carries its settings, its windows and its state', () => {
+  const {use} = fixture();
+
+  const outcome = use.adminView('e1', '2026-12-19T11:00:00.000Z');
+
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.value.name, 'Feria del juego 2026');
+  assert.equal(outcome.value.allowLocal, true);
+  assert.equal(outcome.value.state, 'open');
+  assert.equal(outcome.value.closedByHand, false);
+  assert.deepEqual(outcome.value.slots, [{id: 's1', startsAt: '2026-12-19T10:00:00.000Z',
+    endsAt: '2026-12-19T14:00:00.000Z'}]);
+});
+
+test('the screen of an event that is not there answers not found', () => {
+  const {use} = fixture();
+
+  const outcome = use.adminView('nope', '2026-12-19T11:00:00.000Z');
+
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.error.code, 'NOT_FOUND');
+});
+
 test('a complete draft is created and answered with its identifier', () => {
   const {use, stored} = fixture();
 

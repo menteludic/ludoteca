@@ -4,7 +4,7 @@ import test from 'node:test';
 import {LocalInstant} from '../../src/domain/local-instant.js';
 import {JsDate} from '../../src/infra/time/js-date.js';
 
-const {toIso} = LocalInstant({time: JsDate({Date, Intl})});
+const {toIso, toWritten} = LocalInstant({time: JsDate({Date, Intl})});
 
 test('nine in the morning of Madrid in winter is eight in UTC', () => {
   assert.equal(toIso('2026-12-19T09:00', 'Europe/Madrid'), '2026-12-19T08:00:00.000Z');
@@ -32,6 +32,16 @@ test('a time that reads twice, the night the clocks go back, lands on the first'
 test('a text that is not an instant answers nothing, not a made up date', () => {
   assert.equal(toIso('mañana', 'Europe/Madrid'), null);
   assert.equal(toIso('', 'Europe/Madrid'), null);
+});
+
+test('an instant is written as the wall clock of its zone, the way the form reads it', () => {
+  assert.equal(toWritten('2026-12-19T08:00:00.000Z', 'Europe/Madrid'), '2026-12-19T09:00');
+  assert.equal(toWritten('2026-07-19T07:00:00.000Z', 'Europe/Madrid'), '2026-07-19T09:00');
+  assert.equal(toWritten('2026-12-19T09:00:00.000Z', 'UTC'), '2026-12-19T09:00');
+});
+
+test('a text that is not an instant is not written as a wall clock either', () => {
+  assert.equal(toWritten('mañana', 'Europe/Madrid'), null);
 });
 
 test('the module says what it needs when the calendar does not arrive', () => {
