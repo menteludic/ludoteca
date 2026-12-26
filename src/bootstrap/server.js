@@ -6,10 +6,12 @@
 import {createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
-import {serve} from '@hono/node-server';
-
 import {AccountForm} from '../domain/account-form.js';
 import {Auth} from '../app/auth.js';
+import {Catalogue} from '../app/catalogue.js';
+import {CatalogueCopy} from '../domain/catalogue-copy.js';
+import {CatalogueCsv} from '../domain/catalogue-csv.js';
+import {CatalogueForm} from '../domain/catalogue-form.js';
 import {WebSession} from '../app/web-session.js';
 import {Profile} from '../app/profile.js';
 import {Recovery} from '../app/recovery.js';
@@ -22,20 +24,7 @@ import {Problems} from '../domain/problems.js';
 import {Result} from '../domain/result.js';
 import {SessionRules} from '../domain/session-rules.js';
 import {Utilities} from '../domain/utilities.js';
-import {App} from '../http/app.js';
-import {AuthRoutes} from '../http/auth-routes.js';
-import {EventRoutes} from '../http/event-routes.js';
-import {EventPage} from '../web/event-page.js';
-import {LoginPage} from '../web/login-page.js';
-import {AdminPage} from '../web/admin-page.js';
-import {AdminForm} from '../web/admin-form.js';
-import {EventAdminPage} from '../web/event-admin-page.js';
-import {NotFoundPage} from '../web/not-found-page.js';
-import {ScreenRoutes} from '../http/screen-routes.js';
-import {LocalInstant} from '../domain/local-instant.js';
-import {PageTemplate} from '../web/page-template.js';
-import {Html} from '../web/html.js';
-import {InstantText} from '../web/instant-text.js';
+import {startServer} from './routes.js';
 import {Dependencies} from '../domain/dependencies.js';
 import {EventConfig} from '../domain/event-config.js';
 import {EventSlots} from '../domain/event-slots.js';
@@ -48,6 +37,7 @@ import {DniCipher} from '../infra/crypto/dni-cipher.js';
 import {KeyMaterial} from '../infra/crypto/key-material.js';
 import {Database} from '../infra/sqlite/database.js';
 import {Events as EventsTable} from '../infra/sqlite/events.js';
+import {GameAdmin} from '../infra/sqlite/game-admin.js';
 import {Migrations} from '../infra/sqlite/migrations.js';
 import {Users} from '../infra/sqlite/users.js';
 import {JsDate} from '../infra/time/js-date.js';
@@ -119,6 +109,7 @@ const SECURE_COOKIE = (process.env.COOKIE_SECURE ?? 'true') !== 'false';
  *   mail: {reset: {subject: string, body: string}},
  *   web: {event: Record<string, string>, common: Record<string, string>,
  *   login: Record<string, string>, admin: Record<string, string>,
+ *   catalogue: Record<string, string>,
  *   notFound: Record<string, string>}}} The texts.
  */
 const readMessages = () => JSON.parse(
@@ -221,77 +212,39 @@ const events = EventsUse({
   clock,
 });
 
+/** The catalogue as the administration keeps it, and what it does with it. */
+const gamesAdmin = GameAdmin({dependencies, database, newId: () => randomUUID()});
+
+const catalogue = Catalogue({
+  dependencies,
+  admin: gamesAdmin,
+  form: CatalogueForm({utilities}),
+  copy: CatalogueCopy(),
+  csv: CatalogueCsv(),
+  result: Result(),
+  clock,
+});
+
 /** The session cookie, built once and used by every mount. */
 const sessionCookie = SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE});
 
-const html = Html();
-const template = PageTemplate({html});
-
-/** The screens, built once: a page is not rebuilt per request. */
-const screens = {
-  login: LoginPage({html, messages}),
-  admin: AdminPage({html, messages, form: AdminForm({html, messages})}),
-  eventAdmin: EventAdminPage({html, messages, form: AdminForm({html, messages})}),
-  notFound: NotFoundPage({html, messages}),
-};
-
-const {handler} = App({
-  clock: time,
-  requestId: () => randomUUID(),
-  log,
-  messages,
-  problem,
-  notFound: screens.notFound,
-  template,
-  health: async () => health.build({
-    version: VERSION,
-    dbOk: database.isHealthy(),
-    schema: schema(),
-    now: clock(),
-  }),
-});
-
-AuthRoutes({
+startServer({
   dependencies,
+  time,
+  clock,
+  log,
+  problem,
+  messages,
+  health,
+  database,
+  schema,
   auth,
   profile,
   recovery,
-  cookie: sessionCookie,
-  clock: time,
-  problem,
-  messages,
-}).mount(handler);
-
-const instantText = InstantText({time});
-
-EventRoutes({
-  dependencies,
   events,
-  page: EventPage({html, messages}),
-  template,
-  timeText: instantText.textOf,
-  users,
-  auth,
-  cookie: sessionCookie,
-  clock: time,
-  problem,
-  messages,
-}).mount(handler);
-
-ScreenRoutes({
-  dependencies,
-  events,
-  auth,
+  catalogue,
   users,
   cookie: sessionCookie,
-  sessionCookie,
-  clock: time,
-  template,
-  pages: screens,
-  localInstant: LocalInstant({time}),
-  timeText: instantText.textOf,
-}).mount(handler);
-
-serve({fetch: handler.fetch, port: PORT, hostname: '0.0.0.0'}, (info) => {
-  log({event: 'listening', port: info.port, version: VERSION});
+  port: PORT,
+  version: VERSION,
 });

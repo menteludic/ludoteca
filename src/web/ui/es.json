@@ -146,6 +146,58 @@
         "EVENT_CLOSED": "No hay ninguna franja en curso: no hay nada que cerrar.",
         "NOT_FOUND": "Ese evento ya no existe."
       }
+    },
+    "catalogue": {
+      "title": "Ludoteca · Catálogo",
+      "heading": "Catálogo",
+      "lead": "Los juegos de la asociación: los que trae la importación y los que se dan de alta a mano.",
+      "searchHeading": "Buscar en el catálogo",
+      "searchLabel": "Nombre del juego",
+      "search": "Buscar",
+      "listHeading": "Juegos",
+      "count": "{count} juegos",
+      "none": "Ningún juego coincide con esa búsqueda.",
+      "empty": "Todavía no hay ningún juego en el catálogo.",
+      "retired": "Fuera del catálogo",
+      "onLoan": "Prestado",
+      "expansion": "Expansión",
+      "retire": "Quitar del catálogo",
+      "reactivate": "Devolver al catálogo",
+      "duplicate": "Duplicar ejemplar",
+      "onLoanHint": "Está prestado: devuélvelo antes de quitarlo.",
+      "newHeading": "Añadir un juego a mano",
+      "name": "Nombre",
+      "year": "Año",
+      "minPlayers": "Jugadores (mínimo)",
+      "maxPlayers": "Jugadores (máximo)",
+      "minMinutes": "Duración (mínimo, minutos)",
+      "maxMinutes": "Duración (máximo, minutos)",
+      "isExpansion": "Es una expansión",
+      "submit": "Añadir el juego",
+      "export": "Descargar el catálogo (CSV)",
+      "backToEvents": "Volver a los eventos",
+      "logout": "Salir",
+      "refused": "Revisa lo marcado.",
+      "requiredNote": "Los campos marcados con * son obligatorios.",
+      "optional": "Opcional",
+      "summaryHeading": "Revisa lo siguiente",
+      "errors": {
+        "REQUIRED": "Este campo es obligatorio.",
+        "NOT_A_NUMBER": "Escribe un número entero mayor que cero."
+      },
+      "hints": {
+        "name": "Tal como se lo conoce: «Catán».",
+        "year": "Año de publicación, si se sabe.",
+        "minPlayers": "Lo que pone la caja.",
+        "maxPlayers": "Lo que pone la caja.",
+        "minMinutes": "Lo que pone la caja.",
+        "maxMinutes": "Lo que pone la caja.",
+        "isExpansion": "Marca solo si amplía otro juego."
+      },
+      "notices": {
+        "GAME_ON_LOAN": "Ese juego está prestado: devuélvelo antes de quitarlo.",
+        "NOT_FOUND": "Ese juego ya no está."
+      }
     }
   }
 }

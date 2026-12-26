@@ -7,6 +7,7 @@ import test from 'node:test';
 import {Dependencies} from '../../src/domain/dependencies.js';
 import {GameSearch} from '../../src/domain/game-search.js';
 import {Database} from '../../src/infra/sqlite/database.js';
+import {GameAdmin} from '../../src/infra/sqlite/game-admin.js';
 import {Games} from '../../src/infra/sqlite/games.js';
 import {Migrations} from '../../src/infra/sqlite/migrations.js';
 
@@ -19,7 +20,7 @@ const NOW = '2026-12-15T09:00:00.000Z';
 /**
  * Builds a database with the catalogue schema applied.
  *
- * @returns {{games: object, database: object, close: () => void}} Fixture.
+ * @returns {{games: object, admin: object, database: object, close: () => void}} Fixture.
  */
 const fixture = () => {
   const path = join(mkdtempSync(join(tmpdir(), 'ludoteca-games-')), 'db.sqlite');
@@ -31,6 +32,7 @@ const fixture = () => {
   return {
     database,
     games: Games({dependencies, database, newId: () => `game-${++drawn}`}),
+    admin: GameAdmin({dependencies, database, newId: () => `game-${++drawn}`}),
     close: () => database.close(),
   };
 };
@@ -74,7 +76,7 @@ test('the entries of the collection are stored once and read back whole', () => 
 });
 
 test('importing twice leaves the same catalogue instead of a second copy', () => {
-  const {games, close} = fixture();
+  const {games, admin, close} = fixture();
 
   games.upsertMany([entryOf({}), entryOf({externalId: 'ext-2', slug: 'uno', name: 'Uno'})], NOW);
   const second = games.upsertMany([
@@ -83,12 +85,12 @@ test('importing twice leaves the same catalogue instead of a second copy', () =>
   ], NOW);
 
   assert.deepEqual(second, {inserted: 0, updated: 2});
-  assert.equal(games.all().length, 2);
+  assert.equal(admin.all().length, 2);
   close();
 });
 
 test('a game that changed in the source is updated, not duplicated', () => {
-  const {games, close} = fixture();
+  const {games, admin, close} = fixture();
 
   games.upsertMany([entryOf({})], NOW);
   games.upsertMany([entryOf({name: 'Catan', maxPlayers: 6})], NOW);
@@ -96,7 +98,7 @@ test('a game that changed in the source is updated, not duplicated', () => {
   const found = games.findByExternalId('ext-1');
   assert.equal(found?.name, 'Catan');
   assert.equal(found?.maxPlayers, 6);
-  assert.equal(games.all().length, 1);
+  assert.equal(admin.all().length, 1);
   close();
 });
 
@@ -117,16 +119,16 @@ test('the search finds a name without accents and without capitals', () => {
 });
 
 test('the search leaves out what is retired', () => {
-  const {games, close} = fixture();
+  const {games, admin, close} = fixture();
 
   const id = games.findByExternalId('ext-1')?.id ?? 'none';
   games.upsertMany([entryOf({})], NOW);
   const stored = games.findByExternalId('ext-1');
 
   assert.notEqual(stored, null);
-  assert.equal(games.setRetired({id: stored?.id ?? id, retired: true}), true);
+  assert.equal(admin.setRetired({id: stored?.id ?? id, retired: true}), true);
   assert.deepEqual(games.search('catan'), []);
-  assert.equal(games.all().length, 1);
+  assert.equal(admin.all().length, 1);
   close();
 });
 
@@ -144,7 +146,7 @@ test('an empty search answers the whole catalogue, ordered by name', () => {
 });
 
 test('the entries are counted by what they were, not by what they are called', () => {
-  const {games, close} = fixture();
+  const {games, admin, close} = fixture();
 
   const stored = games.upsertMany([
     entryOf({}),
@@ -153,13 +155,18 @@ test('the entries are counted by what they were, not by what they are called', (
   ], NOW);
 
   assert.deepEqual(stored, {inserted: 2, updated: 1});
-  assert.equal(games.all().length, 2);
+  assert.equal(admin.all().length, 2);
   close();
 });
 
 test('the module says what it needs when a dependency does not arrive', () => {
   assert.throws(() => Games({}), /Games needs dependencies/);
   assert.throws(() => Games({dependencies}), /Games needs database, newId/);
+});
+
+test('the administration says what it needs when a dependency does not arrive', () => {
+  assert.throws(() => GameAdmin({}), /GameAdmin needs dependencies/);
+  assert.throws(() => GameAdmin({dependencies}), /GameAdmin needs database, newId/);
 });
 
 test('the search text of a game is the normalised name', () => {
@@ -191,7 +198,7 @@ test('an entry that brings nothing but its name and its identifier is stored emp
 });
 
 test('an entry that cannot be written leaves the catalogue as it was', () => {
-  const {games, close} = fixture();
+  const {games, admin, close} = fixture();
 
   games.upsertMany([entryOf({})], NOW);
 
@@ -201,14 +208,106 @@ test('an entry that cannot be written leaves the catalogue as it was', () => {
     /** @type {*} */ ({externalId: 'ext-3', name: null}),
   ], NOW));
 
-  assert.equal(games.all().length, 1);
+  assert.equal(admin.all().length, 1);
   assert.equal(games.findByExternalId('ext-2'), null);
   close();
 });
 
 test('taking out a game that is not there answers false', () => {
-  const {games, close} = fixture();
+  const {admin, close} = fixture();
 
-  assert.equal(games.setRetired({id: 'no-such-game', retired: true}), false);
+  assert.equal(admin.setRetired({id: 'no-such-game', retired: true}), false);
+  close();
+});
+
+/**
+ * Writes one event, one account and one loan of a game, so the rule that a game
+ * out on loan cannot be retired can be asked for real.
+ *
+ * @param {object} database Open database.
+ * @param {string} gameId Game the loan points at.
+ * @param {string} [status] State of the loan.
+ * @returns {void}
+ */
+const lendOut = (database, gameId, status = 'DELIVERED') => {
+  database.prepare(`INSERT INTO events (id, name, starts_at, ends_at, created_at)
+    VALUES (?, ?, ?, ?, ?)`).run('ev-1', 'Feria', '2026-12-19T10:00:00.000Z',
+    '2026-12-19T21:00:00.000Z', NOW);
+  database.prepare('INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)')
+    .run('u-1', 'ana@example.org', 'hash', NOW);
+  database.prepare(`INSERT INTO loans (id, event_id, game_id, user_id, status, requested_at)
+    VALUES (?, ?, ?, ?, ?, ?)`).run('loan-1', 'ev-1', gameId, 'u-1', status, NOW);
+};
+
+test('a game written by hand is kept and read back by its identifier', () => {
+  const {admin, close} = fixture();
+
+  const id = admin.insertOne({name: 'Catan', year: 1995, minPlayers: 3, maxPlayers: 4,
+    minMinutes: 60, maxMinutes: 120, isExpansion: false}, NOW);
+  const found = admin.findById(id);
+
+  assert.equal(found?.name, 'Catan');
+  assert.equal(found?.searchName, 'catan');
+  assert.equal(found?.year, 1995);
+  assert.equal(found?.minPlayers, 3);
+  assert.equal(found?.maxMinutes, 120);
+  assert.equal(found?.externalId, null);
+  assert.equal(found?.imageStatus, 'none');
+  close();
+});
+
+test('two games written by hand live together, each with its own copy', () => {
+  const {admin, close} = fixture();
+
+  const first = admin.insertOne({name: 'Catan'}, NOW);
+  const second = admin.insertOne({name: 'Catan (2)'}, NOW);
+
+  assert.notEqual(first, second);
+  assert.equal(admin.all().length, 2);
+  close();
+});
+
+test('reading a game that is not there answers nothing', () => {
+  const {admin, close} = fixture();
+
+  assert.equal(admin.findById('no-such-game'), null);
+  close();
+});
+
+test('the administration reads what is retired and the search of the player does not', () => {
+  const {games, admin, close} = fixture();
+
+  const id = admin.insertOne({name: 'Catan'}, NOW);
+
+  admin.setRetired({id, retired: true});
+
+  assert.deepEqual(admin.searchAll('').map((game) => game.name), ['Catan']);
+  assert.deepEqual(games.search(''), []);
+  close();
+});
+
+test('a game that is out on loan says so, and one that came back does not', () => {
+  const {admin, database, close} = fixture();
+
+  const id = admin.insertOne({name: 'Catan'}, NOW);
+
+  assert.equal(admin.isOnLoan(id), false);
+
+  lendOut(database, id);
+  assert.equal(admin.isOnLoan(id), true);
+
+  database.prepare('UPDATE loans SET status = ? WHERE id = ?').run('RETURNED', 'loan-1');
+  assert.equal(admin.isOnLoan(id), false);
+  close();
+});
+
+test('the names a copy would clash with are the ones that start the same', () => {
+  const {admin, close} = fixture();
+
+  admin.insertOne({name: 'Catan'}, NOW);
+  admin.insertOne({name: 'Catan (2)'}, NOW);
+  admin.insertOne({name: 'Catanato'}, NOW);
+
+  assert.deepEqual(admin.namesLike('Catan').sort(), ['Catan', 'Catan (2)']);
   close();
 });
