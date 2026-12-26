@@ -46,6 +46,8 @@ h1 { font-size: 2rem; line-height: 1.15; margin: .25rem 0 1rem; }
 }
 .state[data-open=true] { background: #17603a; color: #fff; }
 .state[data-open=false] { background: #5c5c5c; color: #fff; }
+.state[data-retired=true] { background: #5c5c5c; color: #fff; }
+.state[data-on-loan=true] { background: #8a5a12; color: #fff; }
 .lead { font-size: 1.15rem; margin: 0 0 1.5rem; }
 .slot {
   background: #fff; border: 2px solid #d9d3c9; border-radius: .75rem;
@@ -75,13 +77,18 @@ button {
   font: inherit; font-weight: 700; padding: .6rem 1.1rem; border: 0;
   border-radius: .45rem; background: #17603a; color: #fff; cursor: pointer;
 }
-ul.events { list-style: none; margin: 0; padding: 0; }
-ul.events li {
+ul.events, ul.games { list-style: none; margin: 0; padding: 0; }
+ul.events li, ul.games li {
   display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem;
   padding: .6rem 0; border-bottom: 1px solid #d9d3c9;
 }
-ul.events .state { margin: 0; font-size: .8rem; padding: .15rem .6rem; }
+ul.events .state, ul.games .state { margin: 0; font-size: .8rem; padding: .15rem .6rem; }
 ul.events .when { color: #5c5347; font-size: .9rem; flex-basis: 100%; }
+ul.games .name { font-weight: 600; }
+ul.games .year { color: #5c5347; font-size: .9rem; }
+ul.games .actions { display: flex; gap: .5rem; flex-basis: 100%; }
+ul.games .actions button { padding: .35rem .7rem; font-size: .9rem; }
+ul.games .actions button[disabled] { background: #b9b1a4; cursor: not-allowed; }
 .summary {
   border: 2px solid #8a1c12; border-radius: .5rem; padding: .75rem 1rem;
   margin: 0 0 1.5rem; background: #fbeae8;
@@ -102,7 +109,7 @@ fieldset .field.check { margin-bottom: .35rem; }
   .slot { background: #1e1c18; border-color: #3a362e; }
   .slot h2 { color: #b8ae9d; }
   .field input, .field textarea, .field select { background: #1e1c18; border-color: #4a443a; }
-  ul.events li { border-color: #3a362e; }
+  ul.events li, ul.games li { border-color: #3a362e; }
   .summary { background: #2a1a17; border-color: #ff9c8f; }
   .summary h2, .summary a, .error, .mark { color: #ff9c8f; }
   .note, .hint, .opt { color: #b8ae9d; }
