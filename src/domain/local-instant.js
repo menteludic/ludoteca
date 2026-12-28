@@ -51,7 +51,7 @@ const LocalInstant = (config) => {
    * @param {string} type Kind of part.
    * @returns {{type: string, value: string} | undefined} The part, when it is there.
    */
-  const partOf = (parts, type) => R.find(R.propEq(type, 'type'), parts);
+  const _partOf = (parts, type) => R.find(R.propEq(type, 'type'), parts);
 
   /**
    * Reads one part of a formatted instant as a number.
@@ -60,7 +60,7 @@ const LocalInstant = (config) => {
    * @param {string} type Kind of part.
    * @returns {number} Its value as a number.
    */
-  const valueOf = (parts, type) => Number(partOf(parts, type)?.value ?? '0');
+  const _valueOf = (parts, type) => Number(_partOf(parts, type)?.value ?? '0');
 
   /**
    * Turns the wall clock of one zone at an instant into the instant a browser
@@ -70,16 +70,16 @@ const LocalInstant = (config) => {
    * @param {string} zone IANA zone name.
    * @returns {number} The same wall clock, read as UTC.
    */
-  const wallClockUtcOf = (ms, zone) => {
+  const _wallClockUtcOf = (ms, zone) => {
     const parts = time.formatParts(ms, zone);
 
     return time.fromUtcFields({
-      year: valueOf(parts, 'year'),
-      month: valueOf(parts, 'month'),
-      day: valueOf(parts, 'day'),
-      hour: valueOf(parts, 'hour'),
-      minute: valueOf(parts, 'minute'),
-      second: valueOf(parts, 'second'),
+      year: _valueOf(parts, 'year'),
+      month: _valueOf(parts, 'month'),
+      day: _valueOf(parts, 'day'),
+      hour: _valueOf(parts, 'hour'),
+      minute: _valueOf(parts, 'minute'),
+      second: _valueOf(parts, 'second'),
     });
   };
 
@@ -90,7 +90,7 @@ const LocalInstant = (config) => {
    * @param {string} zone IANA zone name.
    * @returns {number} The offset in milliseconds.
    */
-  const offsetAt = (ms, zone) => wallClockUtcOf(ms, zone) - ms;
+  const _offsetAt = (ms, zone) => _wallClockUtcOf(ms, zone) - ms;
 
   /**
    * Builds the instants a written clock may mean: the offset half a day before
@@ -100,9 +100,9 @@ const LocalInstant = (config) => {
    * @param {string} zone IANA zone name.
    * @returns {number[]} The candidates.
    */
-  const candidatesOf = (naive, zone) => R.map(R.subtract(naive), [
-    offsetAt(naive - HALF_DAY_MS, zone),
-    offsetAt(naive + HALF_DAY_MS, zone),
+  const _candidatesOf = (naive, zone) => R.map(R.subtract(naive), [
+    _offsetAt(naive - HALF_DAY_MS, zone),
+    _offsetAt(naive + HALF_DAY_MS, zone),
   ]);
 
   /**
@@ -121,7 +121,7 @@ const LocalInstant = (config) => {
 
     if (Number.isNaN(naive)) return null;
 
-    const candidates = candidatesOf(naive, zone);
+    const candidates = _candidatesOf(naive, zone);
 
     /**
      * Tells whether an instant reads back as the clock that was written.
@@ -129,8 +129,8 @@ const LocalInstant = (config) => {
      * @param {number} candidate Instant to check.
      * @returns {boolean} True when it reads back.
      */
-    const readsBack = (candidate) => wallClockUtcOf(candidate, zone) === naive;
-    const exact = candidates.find(readsBack);
+    const _readsBack = (candidate) => _wallClockUtcOf(candidate, zone) === naive;
+    const exact = candidates.find(_readsBack);
 
     return time.toIso(exact ?? Math.max(...candidates));
   };
@@ -142,7 +142,7 @@ const LocalInstant = (config) => {
    * @param {string} type Kind of part.
    * @returns {string} Its text, zero-padded as the formatter wrote it.
    */
-  const textOf = (parts, type) => partOf(parts, type)?.value ?? '';
+  const _textOf = (parts, type) => _partOf(parts, type)?.value ?? '';
 
   /**
    * Writes an instant as the wall clock of a zone, the text a `datetime-local`
@@ -160,8 +160,8 @@ const LocalInstant = (config) => {
 
     const parts = time.formatParts(ms, zone);
 
-    return `${textOf(parts, 'year')}-${textOf(parts, 'month')}-${textOf(parts, 'day')}`
-      + `T${textOf(parts, 'hour')}:${textOf(parts, 'minute')}`;
+    return `${_textOf(parts, 'year')}-${_textOf(parts, 'month')}-${_textOf(parts, 'day')}`
+      + `T${_textOf(parts, 'hour')}:${_textOf(parts, 'minute')}`;
   };
 
   return Object.freeze({toIso, toWritten});

@@ -50,7 +50,7 @@ const CollectionImport = (config) => {
    * @param {number} gathered How many games were read before it.
    * @returns {Promise<{games: object[], total: number, last: boolean}>} The page.
    */
-  const readPage = async (index, gathered) => {
+  const _readPage = async (index, gathered) => {
     const page = await source.fetchPage(index);
     const last = page.games.length === 0 || gathered + page.games.length >= page.total;
 
@@ -64,12 +64,12 @@ const CollectionImport = (config) => {
    * @param {object[]} raw Everything read so far.
    * @returns {Promise<{raw: object[], total: number}>} Everything read.
    */
-  const readFrom = async (index, raw) => {
-    const page = await readPage(index, raw.length);
+  const _readFrom = async (index, raw) => {
+    const page = await _readPage(index, raw.length);
 
     if (page.last) return {raw: [...raw, ...page.games], total: page.total};
 
-    return readFrom(index + 1, [...raw, ...page.games]);
+    return _readFrom(index + 1, [...raw, ...page.games]);
   };
 
   /**
@@ -78,7 +78,7 @@ const CollectionImport = (config) => {
    * @param {object[]} raw Everything the source served.
    * @returns {{entries: Entry[], skipped: number}} Entries and what was left out.
    */
-  const entriesOf = (raw) => {
+  const _entriesOf = (raw) => {
     const entries = /** @type {Entry[]} */ (
       raw.map((one) => entry.fromLudoya(one)).filter((one) => one !== null));
 
@@ -91,9 +91,9 @@ const CollectionImport = (config) => {
    * @returns {Promise<{total: number, entries: Entry[], skipped: number}>} The catalogue.
    */
   const run = async () => {
-    const {raw, total} = await readFrom(0, []);
+    const {raw, total} = await _readFrom(0, []);
 
-    return {total, ...entriesOf(raw)};
+    return {total, ..._entriesOf(raw)};
   };
 
   return Object.freeze({run});

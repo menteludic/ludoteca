@@ -57,7 +57,7 @@ const EventAdminPage = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => /** @type {string} */ (texts[key] ?? '');
+  const _text = (key) => /** @type {string} */ (texts[key] ?? '');
 
   const reasons = /** @type {Record<string, string>} */ (texts.errors ?? {});
   const notices = /** @type {Record<string, string>} */ (texts.notices ?? {});
@@ -69,7 +69,7 @@ const EventAdminPage = (config) => {
    * @param {Record<string, *>} values What goes in each hole.
    * @returns {string} The sentence, ready to be written as text.
    */
-  const filled = (sentence, values) => Object.entries(values)
+  const _filled = (sentence, values) => Object.entries(values)
     .reduce((written, [key, value]) => written.replace(`{${key}}`, String(value)), sentence);
 
   /**
@@ -78,7 +78,7 @@ const EventAdminPage = (config) => {
    * @param {Refusal} error One refusal.
    * @returns {string} The sentence.
    */
-  const sentenceOf = (error) => filled(reasons[error.code] ?? '', error.params ?? {});
+  const _sentenceOf = (error) => _filled(reasons[error.code] ?? '', error.params ?? {});
 
   /**
    * Paints whether the event is open, in the words a person reads.
@@ -86,8 +86,8 @@ const EventAdminPage = (config) => {
    * @param {string} state `open` or `closed`.
    * @returns {*} The badge.
    */
-  const badgeOf = (state) => h('p.state', {attrs: {'data-open': String(state === 'open')}},
-    state === 'open' ? text('open') : text('closed'));
+  const _badgeOf = (state) => h('p.state', {attrs: {'data-open': String(state === 'open')}},
+    state === 'open' ? _text('open') : _text('closed'));
 
   /**
    * Builds the line that announces an outcome that is not a field.
@@ -95,9 +95,9 @@ const EventAdminPage = (config) => {
    * @param {string | null} code Code of the outcome.
    * @returns {*} The notice, or nothing.
    */
-  const noticeOf = (code) => (code === null ? null : h('div.summary', {
+  const _noticeOf = (code) => (code === null ? null : h('div.summary', {
     attrs: {id: 'aviso', role: 'alert', tabindex: '-1'},
-  }, h('p', notices[code] ?? text('refused'))));
+  }, h('p', notices[code] ?? _text('refused'))));
 
   /**
    * Builds one window with the form that removes it.
@@ -106,10 +106,10 @@ const EventAdminPage = (config) => {
    * @param {{id: string, startsText: string, endsText: string}} slot One window.
    * @returns {*} The line.
    */
-  const slotLineOf = (action, slot) => h('li', [
-    h('span.when', filled(text('slotWhen'), {from: slot.startsText, to: slot.endsText})),
+  const _slotLineOf = (action, slot) => h('li', [
+    h('span.when', _filled(_text('slotWhen'), {from: slot.startsText, to: slot.endsText})),
     h('form', {attrs: {method: 'post', action: `${action}/slots/${slot.id}`}},
-      h('button', {attrs: {type: 'submit'}}, text('removeSlot'))),
+      h('button', {attrs: {type: 'submit'}}, _text('removeSlot'))),
   ]);
 
   /**
@@ -118,7 +118,7 @@ const EventAdminPage = (config) => {
    * @param {{name: string, label: string, value: string}} field Field.
    * @returns {*} The block.
    */
-  const slotFieldOf = ({name, label, value}) => h('div.field', [
+  const _slotFieldOf = ({name, label, value}) => h('div.field', [
     h('label', {attrs: {for: name}}, [label,
       h('span.mark', {attrs: {'aria-hidden': 'true'}}, ' *')]),
     h('input', {attrs: {id: name, name, type: 'datetime-local', value, required: 'required'}}),
@@ -131,14 +131,14 @@ const EventAdminPage = (config) => {
    * @param {EventAdminView} view What the screen knows.
    * @returns {*} The form.
    */
-  const slotFormOf = (action, view) => h('form', {attrs: {method: 'post', action: `${action}/slots`}}, [
-    h('h3', text('addSlot')),
-    slotFieldOf({name: 'startsAt', label: text('starts'), value: view.slotDraft.startsAt ?? ''}),
-    slotFieldOf({name: 'endsAt', label: text('ends'), value: view.slotDraft.endsAt ?? ''}),
+  const _slotFormOf = (action, view) => h('form', {attrs: {method: 'post', action: `${action}/slots`}}, [
+    h('h3', _text('addSlot')),
+    _slotFieldOf({name: 'startsAt', label: _text('starts'), value: view.slotDraft.startsAt ?? ''}),
+    _slotFieldOf({name: 'endsAt', label: _text('ends'), value: view.slotDraft.endsAt ?? ''}),
     view.slotError === null
       ? null
-      : h('em.error', {attrs: {id: 'slot-error', role: 'alert'}}, sentenceOf(view.slotError)),
-    h('p', h('button', {attrs: {type: 'submit'}}, text('addSlot'))),
+      : h('em.error', {attrs: {id: 'slot-error', role: 'alert'}}, _sentenceOf(view.slotError)),
+    h('p', h('button', {attrs: {type: 'submit'}}, _text('addSlot'))),
   ]);
 
   /**
@@ -148,16 +148,16 @@ const EventAdminPage = (config) => {
    * @param {EventAdminView} view What the screen knows.
    * @returns {*} The block.
    */
-  const openCloseOf = (action, view) => (view.closedByHand
+  const _openCloseOf = (action, view) => (view.closedByHand
     ? h('div', [
-      h('p', text('reopenHint')),
+      h('p', _text('reopenHint')),
       h('form', {attrs: {method: 'post', action: `${action}/reopen`}},
-        h('button', {attrs: {type: 'submit'}}, text('reopenNow'))),
+        h('button', {attrs: {type: 'submit'}}, _text('reopenNow'))),
     ])
     : h('div', [
-      h('p', text('closeHint')),
+      h('p', _text('closeHint')),
       h('form', {attrs: {method: 'post', action: `${action}/close`}},
-        h('button', {attrs: {type: 'submit'}}, text('closeNow'))),
+        h('button', {attrs: {type: 'submit'}}, _text('closeNow'))),
     ]));
 
   /**
@@ -166,7 +166,7 @@ const EventAdminPage = (config) => {
    * @param {EventAdminView} view What the screen knows.
    * @returns {string} The title.
    */
-  const title = (view) => filled(text('eventTitle'), {name: view.name});
+  const title = (view) => _filled(_text('eventTitle'), {name: view.name});
 
   /**
    * Builds the body of the page.
@@ -180,26 +180,26 @@ const EventAdminPage = (config) => {
     return [
       h('main', {attrs: {id: 'contenido'}}, [
         h('h1', view.name),
-        h('p.lead', filled(text('when'), {from: view.startsText, to: view.endsText})),
-        badgeOf(view.state),
-        noticeOf(view.notice),
+        h('p.lead', _filled(_text('when'), {from: view.startsText, to: view.endsText})),
+        _badgeOf(view.state),
+        _noticeOf(view.notice),
         form.body({draft: view.draft, errors: view.errors, refused: view.refused,
-          action, heading: text('editHeading'), submit: text('save'), withFirstSlot: false}),
+          action, heading: _text('editHeading'), submit: _text('save'), withFirstSlot: false}),
         h('section', [
-          h('h2', text('slotsHeading')),
+          h('h2', _text('slotsHeading')),
           view.slots.length === 0
-            ? h('p', text('noSlots'))
-            : h('ul.slots', view.slots.map((slot) => slotLineOf(action, slot))),
-          slotFormOf(action, view),
+            ? h('p', _text('noSlots'))
+            : h('ul.slots', view.slots.map((slot) => _slotLineOf(action, slot))),
+          _slotFormOf(action, view),
         ]),
         h('section', [
-          h('h2', text('openHeading')),
-          openCloseOf(action, view),
+          h('h2', _text('openHeading')),
+          _openCloseOf(action, view),
         ]),
         h('footer', [
-          h('a', {attrs: {href: `/events/${view.id}`}}, text('publicPage')),
+          h('a', {attrs: {href: `/events/${view.id}`}}, _text('publicPage')),
           ' · ',
-          h('a', {attrs: {href: '/admin/events'}}, text('backToList')),
+          h('a', {attrs: {href: '/admin/events'}}, _text('backToList')),
         ]),
       ]),
     ];

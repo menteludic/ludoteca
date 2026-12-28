@@ -57,7 +57,7 @@ const CreateAdminCommand = (config) => {
    * @param {string} error Stable reason, never a sentence.
    * @returns {number} Exit code 2.
    */
-  const refuse = (error) => {
+  const _refuse = (error) => {
     log({command: 'create-admin', error});
     return EXIT_USAGE;
   };
@@ -74,21 +74,21 @@ const CreateAdminCommand = (config) => {
     const lastName = option(args, '--last-name')?.trim() ?? null;
     const inline = option(args, '--password');
 
-    if (email === null || email === '') return refuse('missing --email');
-    if (!email.includes('@')) return refuse('invalid --email');
-    if (firstName === null || firstName === '') return refuse('missing --first-name');
+    if (email === null || email === '') return _refuse('missing --email');
+    if (!email.includes('@')) return _refuse('invalid --email');
+    if (firstName === null || firstName === '') return _refuse('missing --first-name');
 
     const password = (inline ?? readStdin()).trim();
     const passwords = Passwords({crypto, utilities: Utilities()});
     const refused = passwords.validateLength(password);
 
-    if (refused !== null) return refuse(refused);
+    if (refused !== null) return _refuse(refused);
 
     const database = openDatabase();
 
     if (database.prepare('SELECT 1 AS ok FROM users WHERE email = ?').get(email) !== undefined) {
       database.close();
-      return refuse('email already taken');
+      return _refuse('email already taken');
     }
 
     const id = newId();

@@ -46,7 +46,7 @@ const ImageStore = (config) => {
    * @param {string} name Name of the file.
    * @returns {string} Absolute path.
    */
-  const pathOf = (name) => join(dir, name);
+  const _pathOf = (name) => join(dir, name);
 
   /**
    * Tells whether an image is already stored, so a run does not download it twice.
@@ -54,7 +54,7 @@ const ImageStore = (config) => {
    * @param {string} name Name of the file.
    * @returns {boolean} True when the file is there.
    */
-  const has = (name) => fs.existsSync(pathOf(name));
+  const has = (name) => fs.existsSync(_pathOf(name));
 
   /**
    * Writes one image and answers the name it was stored under.
@@ -68,11 +68,11 @@ const ImageStore = (config) => {
       throw new Error(`ImageStore refuses the name ${String(name)}`);
     }
 
-    const half = `${pathOf(name)}${HALF}`;
+    const half = `${_pathOf(name)}${HALF}`;
 
     fs.mkdirSync(dir, {recursive: true});
     fs.writeFileSync(half, bytes);
-    fs.renameSync(half, pathOf(name));
+    fs.renameSync(half, _pathOf(name));
 
     return name;
   };

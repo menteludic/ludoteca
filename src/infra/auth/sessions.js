@@ -91,7 +91,7 @@ const Sessions = (config) => {
    * @param {string} token Token the person holds.
    * @returns {Buffer} Its SHA-256.
    */
-  const hashOf = (token) => createHash('sha256').update(token).digest();
+  const _hashOf = (token) => createHash('sha256').update(token).digest();
 
   /**
    * Tells whether a value can be a token at all.
@@ -99,7 +99,7 @@ const Sessions = (config) => {
    * @param {*} token Token candidate.
    * @returns {boolean} True when it is text worth hashing.
    */
-  const isToken = (token) => utilities.isString(token) && token !== '';
+  const _isToken = (token) => utilities.isString(token) && token !== '';
 
   /**
    * Reads an instant the database may have left empty.
@@ -107,7 +107,7 @@ const Sessions = (config) => {
    * @param {string | null} stored Instant as it is stored, or nothing.
    * @returns {number | null} The instant in milliseconds, or `null`.
    */
-  const instantOf = (stored) => (stored === null ? null : clock.toMs(stored));
+  const _instantOf = (stored) => (stored === null ? null : clock.toMs(stored));
 
   /**
    * Reads the row behind a token, with its instants already in milliseconds.
@@ -117,10 +117,10 @@ const Sessions = (config) => {
    *   lastSeenAt: number | null, revokedAt: number | null} | null} The row, or
    *   `null` when no session carries that token.
    */
-  const rowOf = (token) => {
+  const _rowOf = (token) => {
     const stored = /** @type {{id: string, user_id: string, kind: string, expires_at: string,
       last_seen_at: string | null, revoked_at: string | null} | undefined} */
-      (database.prepare(SELECT_SESSION_BY_TOKEN).get(hashOf(token)));
+      (database.prepare(SELECT_SESSION_BY_TOKEN).get(_hashOf(token)));
 
     if (stored === undefined) return null;
 
@@ -129,8 +129,8 @@ const Sessions = (config) => {
       userId: stored.user_id,
       kind: stored.kind,
       expiresAt: clock.toMs(stored.expires_at),
-      lastSeenAt: instantOf(stored.last_seen_at),
-      revokedAt: instantOf(stored.revoked_at),
+      lastSeenAt: _instantOf(stored.last_seen_at),
+      revokedAt: _instantOf(stored.revoked_at),
     };
   };
 
@@ -150,7 +150,7 @@ const Sessions = (config) => {
     const sessionId = randomBytes(SESSION_ID_BYTES).toString('base64url');
     const isoExpiresAt = clock.toIso(expiresAt);
 
-    database.prepare(INSERT_SESSION).run(sessionId, hashOf(token), userId, clock.toIso(at),
+    database.prepare(INSERT_SESSION).run(sessionId, _hashOf(token), userId, clock.toIso(at),
       isoExpiresAt, kind, clock.toIso(at), userAgent);
 
     return {token, sessionId, expiresAt: isoExpiresAt};
@@ -163,7 +163,7 @@ const Sessions = (config) => {
    * @param {number} at The instant.
    * @returns {{sessionId: string, userId: string, kind: string}} The owner.
    */
-  const touchAndAnswer = (row, at) => {
+  const _touchAndAnswer = (row, at) => {
     database.prepare(TOUCH_SESSION).run(clock.toIso(at), row.id);
 
     return {sessionId: row.id, userId: row.userId, kind: row.kind};
@@ -177,11 +177,11 @@ const Sessions = (config) => {
    *   owner, or `null` when the session is not there, was revoked or has died.
    */
   const identify = ({token, at}) => {
-    const row = isToken(token) ? rowOf(token) : null;
+    const row = _isToken(token) ? _rowOf(token) : null;
 
     // The narrowing travels in the same expression: `rules.isUsable` cannot tell
     // the compiler that the row is there.
-    return row !== null && rules.isUsable({row, at}) ? touchAndAnswer(row, at) : null;
+    return row !== null && rules.isUsable({row, at}) ? _touchAndAnswer(row, at) : null;
   };
 
   /**
@@ -190,8 +190,8 @@ const Sessions = (config) => {
    * @param {{token: string, at: number}} input Token and the instant.
    * @returns {boolean} True when there was a session to close.
    */
-  const revoke = ({token, at}) => isToken(token)
-    && changesOf(database.prepare(REVOKE_SESSION).run(clock.toIso(at), hashOf(token))) > 0;
+  const revoke = ({token, at}) => _isToken(token)
+    && changesOf(database.prepare(REVOKE_SESSION).run(clock.toIso(at), _hashOf(token))) > 0;
 
   /**
    * Closes every session of one account, which is what a password change does.

@@ -31,7 +31,7 @@ const ScreenRoutes = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Response} The redirect.
    */
-  const handleRoot = (c) => c.redirect('/admin/events', MOVED);
+  const _handleRoot = (c) => c.redirect('/admin/events', MOVED);
 
   /**
    * Registers the screens on the application.
@@ -46,25 +46,25 @@ const ScreenRoutes = (config) => {
      * @param {Function | undefined} handler Named handler.
      * @returns {any} The same handler, for the router.
      */
-    const asRoute = (handler) => handler;
+    const _asRoute = (handler) => handler;
 
-    app.get('/', asRoute(handleRoot));
-    app.get('/login', asRoute(actions.handleLoginForm));
-    app.post('/login', asRoute(actions.handleLoginSubmit));
-    app.post('/logout', asRoute(actions.handleLogout));
-    app.get('/admin/events', asRoute(actions.handleAdminList));
-    app.post('/admin/events', asRoute(actions.handleAdminCreate));
-    app.get('/admin/events/:id', asRoute(events.handleAdminEvent));
-    app.post('/admin/events/:id', asRoute(events.handleAdminUpdate));
-    app.post('/admin/events/:id/slots', asRoute(events.handleAdminAddSlot));
-    app.post('/admin/events/:id/slots/:slotId', asRoute(events.handleAdminRemoveSlot));
-    app.post('/admin/events/:id/close', asRoute(events.handleAdminClose));
-    app.post('/admin/events/:id/reopen', asRoute(events.handleAdminReopen));
-    app.get('/admin/catalogue', asRoute(catalogue.handleCatalogue));
-    app.post('/admin/catalogue', asRoute(catalogue.handleGameCreate));
-    app.get('/admin/catalogue/export', asRoute(catalogue.handleCatalogueExport));
-    app.post('/admin/catalogue/:id/duplicate', asRoute(catalogue.handleGameDuplicate));
-    app.post('/admin/catalogue/:id/retire', asRoute(catalogue.handleGameRetire));
+    app.get('/', _asRoute(_handleRoot));
+    app.get('/login', _asRoute(actions.handleLoginForm));
+    app.post('/login', _asRoute(actions.handleLoginSubmit));
+    app.post('/logout', _asRoute(actions.handleLogout));
+    app.get('/admin/events', _asRoute(actions.handleAdminList));
+    app.post('/admin/events', _asRoute(actions.handleAdminCreate));
+    app.get('/admin/events/:id', _asRoute(events.handleAdminEvent));
+    app.post('/admin/events/:id', _asRoute(events.handleAdminUpdate));
+    app.post('/admin/events/:id/slots', _asRoute(events.handleAdminAddSlot));
+    app.post('/admin/events/:id/slots/:slotId', _asRoute(events.handleAdminRemoveSlot));
+    app.post('/admin/events/:id/close', _asRoute(events.handleAdminClose));
+    app.post('/admin/events/:id/reopen', _asRoute(events.handleAdminReopen));
+    app.get('/admin/catalogue', _asRoute(catalogue.handleCatalogue));
+    app.post('/admin/catalogue', _asRoute(catalogue.handleGameCreate));
+    app.get('/admin/catalogue/export', _asRoute(catalogue.handleCatalogueExport));
+    app.post('/admin/catalogue/:id/duplicate', _asRoute(catalogue.handleGameDuplicate));
+    app.post('/admin/catalogue/:id/retire', _asRoute(catalogue.handleGameRetire));
 
     return app;
   };

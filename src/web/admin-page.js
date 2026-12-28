@@ -57,7 +57,7 @@ const AdminPage = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => /** @type {string} */ (texts[key] ?? '');
+  const _text = (key) => /** @type {string} */ (texts[key] ?? '');
 
   /**
    * Builds one row of the list already there.
@@ -66,10 +66,10 @@ const AdminPage = (config) => {
    *   endsText: string}} event One event.
    * @returns {*} The row.
    */
-  const rowOf = (event) => h('li', [
+  const _rowOf = (event) => h('li', [
     h('a', {attrs: {href: `/events/${event.id}`}}, event.name),
     h('span.state', {attrs: {'data-open': String(event.state === 'open')}},
-      event.state === 'open' ? text('open') : text('closed')),
+      event.state === 'open' ? _text('open') : _text('closed')),
     h('span.when', `${event.startsText} — ${event.endsText}`),
   ]);
 
@@ -79,9 +79,9 @@ const AdminPage = (config) => {
    * @param {AdminView} view What the screen knows.
    * @returns {*} The section.
    */
-  const listOf = (view) => h('section', [
-    h('h2', text('listHeading')),
-    view.events.length === 0 ? h('p', text('none')) : h('ul.events', view.events.map(rowOf)),
+  const _listOf = (view) => h('section', [
+    h('h2', _text('listHeading')),
+    view.events.length === 0 ? h('p', _text('none')) : h('ul.events', view.events.map(_rowOf)),
   ]);
 
   /**
@@ -89,7 +89,7 @@ const AdminPage = (config) => {
    *
    * @returns {string} The title.
    */
-  const title = () => text('title');
+  const title = () => _text('title');
 
   /**
    * Builds the body of the page.
@@ -99,12 +99,12 @@ const AdminPage = (config) => {
    */
   const body = (view) => [
     h('main', {attrs: {id: 'contenido'}}, [
-      h('h1', text('heading')),
-      h('p.lead', text('lead')),
-      listOf(view),
+      h('h1', _text('heading')),
+      h('p.lead', _text('lead')),
+      _listOf(view),
       form.body(view),
       h('form', {attrs: {method: 'post', action: '/logout'}},
-        h('p', h('button', {attrs: {type: 'submit'}}, text('logout')))),
+        h('p', h('button', {attrs: {type: 'submit'}}, _text('logout')))),
     ]),
   ];
 

@@ -46,7 +46,7 @@ const LocalTime = (config) => {
    * @param {number} value A calendar field.
    * @returns {string} Two digits.
    */
-  const pad = (value) => String(value).padStart(DIGITS_IN_A_DAY_FIELD, '0');
+  const _pad = (value) => String(value).padStart(DIGITS_IN_A_DAY_FIELD, '0');
 
   /**
    * Reads the calendar fields of an instant, in the configured zone.
@@ -55,7 +55,7 @@ const LocalTime = (config) => {
    * @returns {{year: number, month: number, day: number, hour: number,
    *   minute: number, second: number}} Fields as a person would read them.
    */
-  const fields = (instant) => {
+  const _fields = (instant) => {
     /** @type {Array<{type: string, value: string}>} */
     const parts = time.formatParts(instant, timeZone);
     /**
@@ -64,15 +64,15 @@ const LocalTime = (config) => {
      * @param {string} type Field name, as the calendar names it.
      * @returns {number} Its value, or `NaN` when the field is missing.
      */
-    const pick = (type) => Number(parts.find((part) => part.type === type)?.value ?? NaN);
+    const _pick = (type) => Number(parts.find((part) => part.type === type)?.value ?? NaN);
 
     return {
-      year: pick('year'),
-      month: pick('month'),
-      day: pick('day'),
-      hour: pick('hour'),
-      minute: pick('minute'),
-      second: pick('second'),
+      year: _pick('year'),
+      month: _pick('month'),
+      day: _pick('day'),
+      hour: _pick('hour'),
+      minute: _pick('minute'),
+      second: _pick('second'),
     };
   };
 
@@ -82,8 +82,8 @@ const LocalTime = (config) => {
    * @param {number} instant Milliseconds since the epoch.
    * @returns {number} Offset in milliseconds.
    */
-  const offsetOf = (instant) => {
-    const local = fields(instant);
+  const _offsetOf = (instant) => {
+    const local = _fields(instant);
 
     return time.fromUtcFields(local) - instant;
   };
@@ -94,7 +94,7 @@ const LocalTime = (config) => {
    * @param {*} value Anything a split produced.
    * @returns {boolean} True when it can be read as a field of a date.
    */
-  const isNumber = (value) => Number.isFinite(value);
+  const _isNumber = (value) => Number.isFinite(value);
 
   /**
    * Tells whether every piece of a broken-down date is a number.
@@ -106,7 +106,7 @@ const LocalTime = (config) => {
    * @param {*[]} pieces Year, month, day, hour and minute as parsed.
    * @returns {boolean} True when all of them are numbers.
    */
-  const allAreNumbers = R.all(isNumber);
+  const _allAreNumbers = R.all(_isNumber);
 
   /**
    * Turns a date and a time read on the wall into an instant.
@@ -124,7 +124,7 @@ const LocalTime = (config) => {
   const toInstant = (date, clockTime) => {
     const [year, month, day] = date.split('-').map(Number);
     const [hour, minute] = clockTime.split(':').map(Number);
-    if (!allAreNumbers([year, month, day, hour, minute])) return null;
+    if (!_allAreNumbers([year, month, day, hour, minute])) return null;
 
     const wall = time.fromUtcFields({
       year: /** @type {number} */ (year),
@@ -136,18 +136,18 @@ const LocalTime = (config) => {
     });
 
     const offsets = R.uniq([
-      offsetOf(wall - MILLIS_PER_DAY),
-      offsetOf(wall),
-      offsetOf(wall + MILLIS_PER_DAY),
+      _offsetOf(wall - MILLIS_PER_DAY),
+      _offsetOf(wall),
+      _offsetOf(wall + MILLIS_PER_DAY),
     ]);
 
     const real = offsets
       .map((offset) => wall - offset)
       .filter((instant) => {
-        const local = fields(instant);
+        const local = _fields(instant);
 
         return local.year === year && local.month === month && local.day === day
-          && `${pad(local.hour)}:${pad(local.minute)}` === clockTime;
+          && `${_pad(local.hour)}:${_pad(local.minute)}` === clockTime;
       });
 
     if (real.length === 0) return null;
@@ -162,11 +162,11 @@ const LocalTime = (config) => {
    * @returns {{date: string, time: string}} Day and time on the wall.
    */
   const toLocal = (instant) => {
-    const local = fields(time.toMs(instant));
+    const local = _fields(time.toMs(instant));
 
     return {
-      date: `${local.year}-${pad(local.month)}-${pad(local.day)}`,
-      time: `${pad(local.hour)}:${pad(local.minute)}`,
+      date: `${local.year}-${_pad(local.month)}-${_pad(local.day)}`,
+      time: `${_pad(local.hour)}:${_pad(local.minute)}`,
     };
   };
 

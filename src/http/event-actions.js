@@ -80,7 +80,7 @@ const EventActions = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Response | null} The refusal, or `null` when an administrator asks.
    */
-  const refusalOf = (c) => {
+  const _refusalOf = (c) => {
     const who = guard.adminOf(c);
 
     return guard.hasUser(who) ? null : /** @type {{refusal: Response}} */ (who).refusal;
@@ -93,7 +93,7 @@ const EventActions = (config) => {
    * @returns {Response} The list.
    */
   const handleListEvents = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -107,7 +107,7 @@ const EventActions = (config) => {
    * @returns {Promise<Response>} Created, with its identifier.
    */
   const handleCreateEvent = async (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -128,7 +128,7 @@ const EventActions = (config) => {
    * @returns {Promise<Response>} The outcome.
    */
   const handleUpdateEvent = async (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -147,7 +147,7 @@ const EventActions = (config) => {
    * @returns {Promise<Response>} Created, with the identifier of the slot.
    */
   const handleAddSlot = async (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -166,7 +166,7 @@ const EventActions = (config) => {
    * @returns {Response} The outcome.
    */
   const handleRemoveSlot = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -181,16 +181,16 @@ const EventActions = (config) => {
    * @returns {Response} Until when it is closed.
    */
   const handleCloseEvent = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
-    const closedUntilOf = (/** @type {*} */ value) => ({
+    const _closedUntilOf = (/** @type {*} */ value) => ({
       closedUntil: /** @type {{until: string}} */ (value).until,
     });
 
     return guard.answerOutcome(c, events.close(c.req.param('id') ?? '', guard.instant()),
-      OK_STATUS, closedUntilOf);
+      OK_STATUS, _closedUntilOf);
   };
 
   /**
@@ -200,7 +200,7 @@ const EventActions = (config) => {
    * @returns {Response} The outcome.
    */
   const handleReopenEvent = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -214,7 +214,7 @@ const EventActions = (config) => {
    * @returns {Response} The event that is open, if any.
    */
   const handleOpenEvent = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -227,7 +227,7 @@ const EventActions = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {boolean} True when it asks for HTML.
    */
-  const wantsHtml = (c) => (c.req.header('accept') ?? '').includes('text/html');
+  const _wantsHtml = (c) => (c.req.header('accept') ?? '').includes('text/html');
 
   /**
    * Adds the instants written the way the page shows them, in the zone of the
@@ -237,7 +237,7 @@ const EventActions = (config) => {
    * @param {import('./event-guard.js').EventGuardShape} guard Helpers of the routes.
    * @returns {*} The same view, with its times written.
    */
-  const withTimes = (view, guard) => {
+  const _withTimes = (view, guard) => {
     const zone = view.timezone;
 
     return {
@@ -268,8 +268,8 @@ const EventActions = (config) => {
     const view = /** @type {*} */ (outcome.value);
 
     // A browser asks for HTML, and that is the page over the poster (RF-307).
-    if (wantsHtml(c)) {
-      const written = withTimes(view, guard);
+    if (_wantsHtml(c)) {
+      const written = _withTimes(view, guard);
 
       return c.html(template.render({title: page.title(written), body: page.body(written)}));
     }

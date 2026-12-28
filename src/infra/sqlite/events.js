@@ -104,7 +104,7 @@ const Events = (config) => {
    * @param {EventDraft} draft Fields of the event.
    * @returns {*[]} The values.
    */
-  const valuesOf = (draft) => [
+  const _valuesOf = (draft) => [
     draft.name, draft.description, draft.instructions, draft.privacyPolicy,
     draft.startsAt, draft.endsAt, draft.timezone,
     draft.allowLocal ? 1 : 0, draft.allowGoogle ? 1 : 0, draft.allowFacebook ? 1 : 0,
@@ -118,7 +118,7 @@ const Events = (config) => {
    * @param {Slot[]} slots Its slots.
    * @returns {Event} The event.
    */
-  const toEvent = (row, slots) => {
+  const _toEvent = (row, slots) => {
     const stored = /** @type {{id: string, name: string, description: string | null,
       instructions: string | null, privacy_policy: string | null, starts_at: string,
       ends_at: string, timezone: string, allow_local: number, allow_google: number,
@@ -154,7 +154,7 @@ const Events = (config) => {
    * @param {object} row Row as the database returns it.
    * @returns {Slot} The slot.
    */
-  const toSlot = (row) => {
+  const _toSlot = (row) => {
     const stored = /** @type {{id: string, starts_at: string, ends_at: string}} */ (row);
 
     return {id: stored.id, startsAt: stored.starts_at, endsAt: stored.ends_at};
@@ -166,8 +166,8 @@ const Events = (config) => {
    * @param {string} eventId Event identifier.
    * @returns {Slot[]} Its slots.
    */
-  const slotsOf = (eventId) => /** @type {Slot[]} */ (
-    database.prepare(SELECT_SLOTS).all(eventId)).map(toSlot);
+  const _slotsOf = (eventId) => /** @type {Slot[]} */ (
+    database.prepare(SELECT_SLOTS).all(eventId)).map(_toSlot);
 
   /**
    * Reads one event with its slots.
@@ -178,7 +178,7 @@ const Events = (config) => {
   const findById = (id) => {
     const row = database.prepare(SELECT_BY_ID).get(id);
 
-    return row === undefined ? null : toEvent(row, slotsOf(id));
+    return row === undefined ? null : _toEvent(row, _slotsOf(id));
   };
 
   /**
@@ -192,7 +192,7 @@ const Events = (config) => {
     const id = newId();
 
     database.prepare(INSERT_EVENT).run(
-      id, ...valuesOf(draft), draft.createdBy ?? null, now,
+      id, ..._valuesOf(draft), draft.createdBy ?? null, now,
     );
 
     return id;
@@ -207,7 +207,7 @@ const Events = (config) => {
    */
   const update = (id, draft) => {
     const result = /** @type {{changes: number | bigint}} */ (
-      database.prepare(UPDATE_EVENT).run(...valuesOf(draft), id));
+      database.prepare(UPDATE_EVENT).run(..._valuesOf(draft), id));
 
     return Number(result.changes) > 0;
   };
@@ -221,7 +221,7 @@ const Events = (config) => {
     .map((row) => {
       const stored = /** @type {{id: string}} */ (row);
 
-      return toEvent(row, slotsOf(stored.id));
+      return _toEvent(row, _slotsOf(stored.id));
     });
 
   /**

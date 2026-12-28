@@ -80,7 +80,7 @@ const EventConfig = (config) => {
    * @param {*} value Anything.
    * @returns {boolean} True when it is a text with something inside.
    */
-  const isText = (value) => typeof value === 'string' && value.trim() !== '';
+  const _isText = (value) => typeof value === 'string' && value.trim() !== '';
 
   /**
    * Reads a whole number inside its bounds.
@@ -90,7 +90,7 @@ const EventConfig = (config) => {
    * @param {*} value Anything.
    * @returns {boolean} True when it is a whole number within bounds.
    */
-  const isBetween = (least, most, value) => Number.isInteger(value)
+  const _isBetween = (least, most, value) => Number.isInteger(value)
     && value >= least && value <= most;
 
   /**
@@ -99,7 +99,7 @@ const EventConfig = (config) => {
    * @param {*} value Anything.
    * @returns {boolean} True when it reads as a date.
    */
-  const isInstant = (value) => Number.isFinite(time.toMs(value));
+  const _isInstant = (value) => Number.isFinite(time.toMs(value));
 
   /**
    * Tells whether the calendar knows a time zone.
@@ -110,8 +110,8 @@ const EventConfig = (config) => {
    * @param {*} zone Anything.
    * @returns {boolean} True when the zone is known.
    */
-  const isZone = (zone) => {
-    if (!isText(zone)) return false;
+  const _isZone = (zone) => {
+    if (!_isText(zone)) return false;
 
     try {
       time.formatParts(ANY_INSTANT, zone);
@@ -122,10 +122,10 @@ const EventConfig = (config) => {
     }
   };
 
-  const hasNoName = (/** @type {Draft} */ draft) => !isText(draft.name);
-  const hasNoDescription = (/** @type {Draft} */ draft) => !isText(draft.description);
-  const hasNoInstructions = (/** @type {Draft} */ draft) => !isText(draft.instructions);
-  const hasNoPrivacyPolicy = (/** @type {Draft} */ draft) => !isText(draft.privacyPolicy);
+  const _hasNoName = (/** @type {Draft} */ draft) => !_isText(draft.name);
+  const _hasNoDescription = (/** @type {Draft} */ draft) => !_isText(draft.description);
+  const _hasNoInstructions = (/** @type {Draft} */ draft) => !_isText(draft.instructions);
+  const _hasNoPrivacyPolicy = (/** @type {Draft} */ draft) => !_isText(draft.privacyPolicy);
 
   /**
    * Tells whether the start does not read as a date.
@@ -133,7 +133,7 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when it is not an instant.
    */
-  const startsAtIsNotADate = (draft) => !isInstant(draft.startsAt);
+  const _startsAtIsNotADate = (draft) => !_isInstant(draft.startsAt);
 
   /**
    * Tells whether the end does not read as a date.
@@ -141,7 +141,7 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when it is not an instant.
    */
-  const endsAtIsNotADate = (draft) => !isInstant(draft.endsAt);
+  const _endsAtIsNotADate = (draft) => !_isInstant(draft.endsAt);
 
   /**
    * Tells whether the event ends at or before it starts, both being dates.
@@ -149,8 +149,8 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when the order is wrong.
    */
-  const endsAtIsNotAfterStartsAt = (draft) => isInstant(draft.startsAt)
-    && isInstant(draft.endsAt)
+  const _endsAtIsNotAfterStartsAt = (draft) => _isInstant(draft.startsAt)
+    && _isInstant(draft.endsAt)
     && time.toMs(draft.endsAt) <= time.toMs(draft.startsAt);
 
   /**
@@ -159,7 +159,7 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when the zone is unknown.
    */
-  const timezoneIsUnknown = (draft) => !isZone(draft.timezone);
+  const _timezoneIsUnknown = (draft) => !_isZone(draft.timezone);
 
   /**
    * Tells whether no way of signing in is left on (RN-28).
@@ -167,7 +167,7 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when every way in is off.
    */
-  const hasNoAccess = (draft) => draft.allowLocal !== true && draft.allowGoogle !== true
+  const _hasNoAccess = (draft) => draft.allowLocal !== true && draft.allowGoogle !== true
     && draft.allowFacebook !== true;
 
   /**
@@ -176,7 +176,7 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when it is out of range.
    */
-  const ttlIsOutOfRange = (draft) => !isBetween(MIN_TTL, MAX_TTL, draft.requestTtlMinutes);
+  const _ttlIsOutOfRange = (draft) => !_isBetween(MIN_TTL, MAX_TTL, draft.requestTtlMinutes);
 
   /**
    * Tells whether the loans limit of the panel is outside its range.
@@ -184,7 +184,8 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when it is out of range.
    */
-  const loansLimitIsOutOfRange = (draft) => !isBetween(MIN_PANEL, MAX_PANEL, draft.panelLoansLimit);
+  const _loansLimitIsOutOfRange = (draft) => !_isBetween(MIN_PANEL, MAX_PANEL,
+    draft.panelLoansLimit);
 
   /**
    * Tells whether the ranking limit of the panel is outside its range.
@@ -192,7 +193,7 @@ const EventConfig = (config) => {
    * @param {Draft} draft Fields of the event.
    * @returns {boolean} True when it is out of range.
    */
-  const rankingLimitIsOutOfRange = (draft) => !isBetween(MIN_PANEL, MAX_PANEL,
+  const _rankingLimitIsOutOfRange = (draft) => !_isBetween(MIN_PANEL, MAX_PANEL,
     draft.panelRankingLimit);
 
   /**
@@ -205,20 +206,20 @@ const EventConfig = (config) => {
    * @type {Rule[]}
    */
   const RULES = [
-    [hasNoName, R.always({field: 'name', code: REQUIRED})],
-    [hasNoDescription, R.always({field: 'description', code: REQUIRED})],
-    [hasNoInstructions, R.always({field: 'instructions', code: REQUIRED})],
-    [hasNoPrivacyPolicy, R.always({field: 'privacyPolicy', code: REQUIRED})],
-    [startsAtIsNotADate, R.always({field: 'startsAt', code: NOT_A_DATE})],
-    [endsAtIsNotADate, R.always({field: 'endsAt', code: NOT_A_DATE})],
-    [endsAtIsNotAfterStartsAt, R.always({field: 'endsAt', code: ENDS_BEFORE_START})],
-    [timezoneIsUnknown, R.always({field: 'timezone', code: UNKNOWN_ZONE})],
-    [hasNoAccess, R.always({field: 'access', code: NO_ACCESS})],
-    [ttlIsOutOfRange, R.always({field: 'requestTtlMinutes', code: OUT_OF_RANGE,
+    [_hasNoName, R.always({field: 'name', code: REQUIRED})],
+    [_hasNoDescription, R.always({field: 'description', code: REQUIRED})],
+    [_hasNoInstructions, R.always({field: 'instructions', code: REQUIRED})],
+    [_hasNoPrivacyPolicy, R.always({field: 'privacyPolicy', code: REQUIRED})],
+    [_startsAtIsNotADate, R.always({field: 'startsAt', code: NOT_A_DATE})],
+    [_endsAtIsNotADate, R.always({field: 'endsAt', code: NOT_A_DATE})],
+    [_endsAtIsNotAfterStartsAt, R.always({field: 'endsAt', code: ENDS_BEFORE_START})],
+    [_timezoneIsUnknown, R.always({field: 'timezone', code: UNKNOWN_ZONE})],
+    [_hasNoAccess, R.always({field: 'access', code: NO_ACCESS})],
+    [_ttlIsOutOfRange, R.always({field: 'requestTtlMinutes', code: OUT_OF_RANGE,
       params: {min: MIN_TTL, max: MAX_TTL}})],
-    [loansLimitIsOutOfRange, R.always({field: 'panelLoansLimit', code: OUT_OF_RANGE,
+    [_loansLimitIsOutOfRange, R.always({field: 'panelLoansLimit', code: OUT_OF_RANGE,
       params: {min: MIN_PANEL, max: MAX_PANEL}})],
-    [rankingLimitIsOutOfRange, R.always({field: 'panelRankingLimit', code: OUT_OF_RANGE,
+    [_rankingLimitIsOutOfRange, R.always({field: 'panelRankingLimit', code: OUT_OF_RANGE,
       params: {min: MIN_PANEL, max: MAX_PANEL}})],
   ];
 
@@ -230,10 +231,10 @@ const EventConfig = (config) => {
    */
   const refusals = (draft) => {
     const given = /** @type {Draft} */ (draft ?? {});
-    const holds = (/** @type {Rule} */ rule) => rule[0](given);
-    const asRefusal = (/** @type {Rule} */ rule) => rule[1](given);
+    const _holds = (/** @type {Rule} */ rule) => rule[0](given);
+    const _asRefusal = (/** @type {Rule} */ rule) => rule[1](given);
 
-    return R.map(asRefusal, R.filter(holds, RULES));
+    return R.map(_asRefusal, R.filter(_holds, RULES));
   };
 
   return Object.freeze({refusals});

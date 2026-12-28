@@ -86,7 +86,7 @@ const Games = (config) => {
    * @param {string | null | undefined} imageUrl Address the source served.
    * @returns {string} The state.
    */
-  const initialImageState = (imageUrl) => (imageUrl === null || imageUrl === undefined
+  const _initialImageState = (imageUrl) => (imageUrl === null || imageUrl === undefined
     ? NONE
     : PENDING);
 
@@ -100,9 +100,9 @@ const Games = (config) => {
    * @param {string | null} imageUrl Address the source serves now.
    * @returns {{status: string, path: string | null}} What to record.
    */
-  const imageAfter = (known, imageUrl) => (known.imageUrl === imageUrl
+  const _imageAfter = (known, imageUrl) => (known.imageUrl === imageUrl
     ? {status: known.imageStatus ?? NONE, path: known.imagePath}
-    : {status: initialImageState(imageUrl), path: null});
+    : {status: _initialImageState(imageUrl), path: null});
 
   /**
    * Reads one game by the identifier it has in its source.
@@ -124,7 +124,7 @@ const Games = (config) => {
    * @param {string} now Instant to record on a new row.
    * @returns {'inserted' | 'updated'} What happened.
    */
-  const upsertOne = (entry, now) => {
+  const _upsertOne = (entry, now) => {
     const searchName = normalize(entry.name);
     const known = findByExternalId(entry.externalId);
 
@@ -133,14 +133,14 @@ const Games = (config) => {
         newId(), entry.externalId, entry.slug ?? null, entry.name, searchName,
         entry.yearPublished ?? null, entry.minPlayers ?? null, entry.maxPlayers ?? null,
         entry.minMinutes ?? null, entry.maxMinutes ?? null, entry.imageUrl ?? null,
-        initialImageState(entry.imageUrl), entry.isExpansion === true ? 1 : 0,
+        _initialImageState(entry.imageUrl), entry.isExpansion === true ? 1 : 0,
         entry.baseExternalId ?? null, now,
       );
 
       return 'inserted';
     }
 
-    const image = imageAfter(known, entry.imageUrl ?? null);
+    const image = _imageAfter(known, entry.imageUrl ?? null);
 
     database.prepare(UPDATE_GAME).run(
       entry.slug ?? null, entry.name, searchName, entry.yearPublished ?? null,
@@ -170,7 +170,7 @@ const Games = (config) => {
     database.exec('BEGIN');
     try {
       entries.forEach((entry) => {
-        counts[upsertOne(entry, now)] += 1;
+        counts[_upsertOne(entry, now)] += 1;
       });
       database.exec('COMMIT');
     } catch (error) {

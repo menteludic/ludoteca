@@ -60,7 +60,7 @@ const LudoyaCollection = (config) => {
    * @param {*} value Anything.
    * @returns {boolean} True when it is a name and nothing else.
    */
-  const isUserName = (value) => typeof value === 'string' && USER_NAME.test(value);
+  const _isUserName = (value) => typeof value === 'string' && USER_NAME.test(value);
 
   /**
    * Tells whether a size was not named at all.
@@ -68,7 +68,7 @@ const LudoyaCollection = (config) => {
    * @param {number | undefined} asked Size the caller asked for.
    * @returns {boolean} True when nothing was asked.
    */
-  const isUnasked = (asked) => asked === undefined;
+  const _isUnasked = (asked) => asked === undefined;
 
   /**
    * Tells whether a size is one Ludoya accepts.
@@ -76,7 +76,7 @@ const LudoyaCollection = (config) => {
    * @param {number | undefined} asked Size the caller asked for.
    * @returns {boolean} True when it is a whole number inside the range.
    */
-  const isAcceptedSize = (asked) => Number.isInteger(asked)
+  const _isAcceptedSize = (asked) => Number.isInteger(asked)
     && /** @type {number} */ (asked) >= 1 && /** @type {number} */ (asked) <= MAX_PAGE_SIZE;
 
   /**
@@ -85,7 +85,7 @@ const LudoyaCollection = (config) => {
    * @param {number | undefined} asked Size the caller asked for.
    * @returns {number} The same size.
    */
-  const theSizeAsked = (asked) => /** @type {number} */ (asked);
+  const _theSizeAsked = (asked) => /** @type {number} */ (asked);
 
   /**
    * Refuses a size Ludoya does not accept, which is a fault of the caller and
@@ -94,7 +94,7 @@ const LudoyaCollection = (config) => {
    *
    * @returns {number} Never: it throws.
    */
-  const refuseSize = () => {
+  const _refuseSize = () => {
     throw new Error(`LudoyaCollection accepts a page size up to ${MAX_PAGE_SIZE}`);
   };
 
@@ -108,12 +108,12 @@ const LudoyaCollection = (config) => {
    * @returns {number} The size to use.
    */
   const pageSizeOf = R.cond([
-    [isUnasked, R.always(DEFAULT_PAGE_SIZE)],
-    [isAcceptedSize, theSizeAsked],
-    [R.T, refuseSize],
+    [_isUnasked, R.always(DEFAULT_PAGE_SIZE)],
+    [_isAcceptedSize, _theSizeAsked],
+    [R.T, _refuseSize],
   ]);
 
-  if (!isUserName(user)) throw new Error('LudoyaCollection needs a user name');
+  if (!_isUserName(user)) throw new Error('LudoyaCollection needs a user name');
 
   const pageSize = pageSizeOf(config.pageSize);
 
@@ -123,7 +123,7 @@ const LudoyaCollection = (config) => {
    * @param {number} index Page number, from zero.
    * @returns {string} Absolute URL.
    */
-  const urlOf = (index) => `${HOST}${COLLECTION_PATH}/${user}/boardgames`
+  const _urlOf = (index) => `${HOST}${COLLECTION_PATH}/${user}/boardgames`
     + `?${COLLECTION_QUERY}&pagination=${pageSize}%2C${index}`;
 
   /**
@@ -133,7 +133,7 @@ const LudoyaCollection = (config) => {
    * @returns {Promise<{total: number, games: object[]}>} Total and games of that page.
    */
   const fetchPage = async (index) => {
-    const body = await fetchJson(urlOf(index));
+    const body = await fetchJson(_urlOf(index));
 
     return {total: Number(body?.totalGames ?? 0), games: body?.games ?? []};
   };

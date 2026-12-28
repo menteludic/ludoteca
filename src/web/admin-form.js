@@ -65,7 +65,7 @@ const AdminForm = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => /** @type {string} */ (texts[key] ?? '');
+  const _text = (key) => /** @type {string} */ (texts[key] ?? '');
 
   const zones = /** @type {string[]} */ (texts.zones ?? []);
 
@@ -75,33 +75,33 @@ const AdminForm = (config) => {
    * @type {FieldRow[]}
    */
   const FIELDS = [
-    {name: 'name', label: text('name')},
-    {name: 'description', label: text('description'), kind: 'area'},
-    {name: 'instructions', label: text('instructions'), kind: 'area'},
-    {name: 'privacyPolicy', label: text('privacy'), kind: 'area'},
-    {name: 'startsAt', label: text('starts'), kind: 'datetime-local'},
-    {name: 'endsAt', label: text('ends'), kind: 'datetime-local'},
-    {name: 'timezone', label: text('timezone'), rules: {list: 'zones'}},
-    {name: 'requestTtlMinutes', label: text('ttl'), kind: 'number', rules: TTL_RULES},
-    {name: 'panelLoansLimit', label: text('panel'), kind: 'number', rules: PANEL_RULES},
-    {name: 'panelRankingLimit', label: text('ranking'), kind: 'number', rules: PANEL_RULES},
+    {name: 'name', label: _text('name')},
+    {name: 'description', label: _text('description'), kind: 'area'},
+    {name: 'instructions', label: _text('instructions'), kind: 'area'},
+    {name: 'privacyPolicy', label: _text('privacy'), kind: 'area'},
+    {name: 'startsAt', label: _text('starts'), kind: 'datetime-local'},
+    {name: 'endsAt', label: _text('ends'), kind: 'datetime-local'},
+    {name: 'timezone', label: _text('timezone'), rules: {list: 'zones'}},
+    {name: 'requestTtlMinutes', label: _text('ttl'), kind: 'number', rules: TTL_RULES},
+    {name: 'panelLoansLimit', label: _text('panel'), kind: 'number', rules: PANEL_RULES},
+    {name: 'panelRankingLimit', label: _text('ranking'), kind: 'number', rules: PANEL_RULES},
   ];
 
   /** The optional first window, asked only when the event is being created. */
   const SLOT_FIELDS = /** @type {FieldRow[]} */ ([
-    {name: 'slotStart', label: text('slotStarts'), kind: 'datetime-local', isRequired: false},
-    {name: 'slotEnd', label: text('slotEnds'), kind: 'datetime-local', isRequired: false},
+    {name: 'slotStart', label: _text('slotStarts'), kind: 'datetime-local', isRequired: false},
+    {name: 'slotEnd', label: _text('slotEnds'), kind: 'datetime-local', isRequired: false},
   ]);
 
   /** The label each field carries, so the summary can name it. */
   const LABELS = /** @type {Record<string, string>} */ ({
     ...Object.fromEntries(FIELDS.map((row) => [row.name, row.label])),
-    access: text('accessHeading'),
+    access: _text('accessHeading'),
   });
 
   const fields = FormFields({html: config.html, texts, labels: LABELS});
 
-  const boxOf = (/** @type {{name: string, label: string, checked: boolean}} */
+  const _boxOf = (/** @type {{name: string, label: string, checked: boolean}} */
     {name, label, checked}) => h('div.field.check', [
     h('input', {attrs: {id: name, name, type: 'checkbox', value: 'on',
       ...(checked ? {checked: 'checked'} : {})}}),
@@ -118,18 +118,18 @@ const AdminForm = (config) => {
    * @param {{draft: Record<string, string>, errors: Refusal[]}} view What is typed.
    * @returns {*} The group.
    */
-  const accessOf = ({draft, errors}) => {
+  const _accessOf = ({draft, errors}) => {
     const refusal = fields.refusalOf(errors, 'access');
     const hint = fields.hintOf('access');
 
     return h('fieldset', {attrs: refusal === null
       ? {}
       : {'aria-describedby': 'access-error'}}, [
-      h('legend', text('accessHeading')),
+      h('legend', _text('accessHeading')),
       hint === '' ? null : h('p.hint', hint),
-      boxOf({name: 'allowLocal', label: text('allowLocal'), checked: draft.allowLocal !== 'off'}),
-      boxOf({name: 'allowGoogle', label: text('allowGoogle'), checked: draft.allowGoogle === 'on'}),
-      boxOf({name: 'allowFacebook', label: text('allowFacebook'),
+      _boxOf({name: 'allowLocal', label: _text('allowLocal'), checked: draft.allowLocal !== 'off'}),
+      _boxOf({name: 'allowGoogle', label: _text('allowGoogle'), checked: draft.allowGoogle === 'on'}),
+      _boxOf({name: 'allowFacebook', label: _text('allowFacebook'),
         checked: draft.allowFacebook === 'on'}),
       refusal === null
         ? null
@@ -137,7 +137,7 @@ const AdminForm = (config) => {
     ]);
   };
 
-  const zoneOf = (/** @type {string} */ zone) => h('option', {attrs: {value: zone}});
+  const _zoneOf = (/** @type {string} */ zone) => h('option', {attrs: {value: zone}});
 
   /**
    * Builds the section of the form, with what is typed.
@@ -145,17 +145,17 @@ const AdminForm = (config) => {
    * @param {AdminFormView} view What the screen knows.
    * @returns {*} The section.
    */
-  const body = ({draft, errors, refused, action = CREATE_ACTION, heading = text('newHeading'),
-    submit = text('submit'), withFirstSlot = true}) => h('section', [
+  const body = ({draft, errors, refused, action = CREATE_ACTION, heading = _text('newHeading'),
+    submit = _text('submit'), withFirstSlot = true}) => h('section', [
     h('h2', heading),
     fields.summaryOf(errors),
     fields.refusedNoteOf(refused, errors),
-    h('p.note', text('requiredNote')),
+    h('p.note', _text('requiredNote')),
     h('form', {attrs: {method: 'post', action}}, [
       ...fields.rowsWith(draft, errors)(FIELDS),
-      h('datalist', {attrs: {id: 'zones'}}, zones.map(zoneOf)),
-      accessOf({draft, errors}),
-      ...(withFirstSlot ? [h('h3', text('slotHeading')),
+      h('datalist', {attrs: {id: 'zones'}}, zones.map(_zoneOf)),
+      _accessOf({draft, errors}),
+      ...(withFirstSlot ? [h('h3', _text('slotHeading')),
         ...fields.rowsWith(draft, errors)(SLOT_FIELDS)] : []),
       h('p', h('button', {attrs: {type: 'submit'}}, submit)),
     ]),

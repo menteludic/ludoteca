@@ -69,7 +69,7 @@ const CatalogueScreens = (config) => {
    * @param {Record<string, *>} body Parsed form.
    * @returns {Record<string, string>} What was typed, to paint it again.
    */
-  const draftOf = (body) => {
+  const _draftOf = (body) => {
     /** @type {Record<string, string>} */
     const written = {isExpansion: body.isExpansion === 'on' ? 'on' : 'off'};
 
@@ -87,7 +87,7 @@ const CatalogueScreens = (config) => {
    * @param {object} view What the screen knows.
    * @returns {Response} The page.
    */
-  const paintCatalogue = (c, view) => paint(c, page, {
+  const _paintCatalogue = (c, view) => paint(c, page, {
     term: '',
     games: catalogue.list(''),
     draft: page.emptyDraft,
@@ -103,7 +103,7 @@ const CatalogueScreens = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Response | null} The redirect, or `null` when it is an organizer.
    */
-  const turnedAway = (c) => {
+  const _turnedAway = (c) => {
     const person = personOf(c);
 
     if (person === null) return goTo(c, LOGIN_PATH);
@@ -118,13 +118,13 @@ const CatalogueScreens = (config) => {
    * @returns {Response} The page.
    */
   const handleCatalogue = (c) => {
-    const away = turnedAway(c);
+    const away = _turnedAway(c);
 
     if (away !== null) return away;
 
     const term = c.req.query('q') ?? '';
 
-    return paintCatalogue(c, {term, games: catalogue.list(term)});
+    return _paintCatalogue(c, {term, games: catalogue.list(term)});
   };
 
   /**
@@ -134,11 +134,11 @@ const CatalogueScreens = (config) => {
    * @returns {Promise<Response>} The redirect or the page.
    */
   const handleGameCreate = async (c) => {
-    const away = turnedAway(c);
+    const away = _turnedAway(c);
 
     if (away !== null) return away;
 
-    const draft = draftOf(await c.req.parseBody());
+    const draft = _draftOf(await c.req.parseBody());
     const created = catalogue.create(draft);
 
     if (created.ok) return goTo(c, LIST_PATH);
@@ -146,8 +146,8 @@ const CatalogueScreens = (config) => {
     const fields = created.error.params?.fields ?? [];
 
     return fields.length === 0
-      ? paintCatalogue(c, {draft, notice: created.error.code})
-      : paintCatalogue(c, {draft, errors: fields, refused: true});
+      ? _paintCatalogue(c, {draft, notice: created.error.code})
+      : _paintCatalogue(c, {draft, errors: fields, refused: true});
   };
 
   /**
@@ -157,13 +157,13 @@ const CatalogueScreens = (config) => {
    * @returns {Response} The redirect or the page.
    */
   const handleGameDuplicate = (c) => {
-    const away = turnedAway(c);
+    const away = _turnedAway(c);
 
     if (away !== null) return away;
 
     const outcome = catalogue.duplicate(c.req.param('id'));
 
-    return outcome.ok ? goTo(c, LIST_PATH) : paintCatalogue(c, {notice: outcome.error.code});
+    return outcome.ok ? goTo(c, LIST_PATH) : _paintCatalogue(c, {notice: outcome.error.code});
   };
 
   /**
@@ -173,14 +173,14 @@ const CatalogueScreens = (config) => {
    * @returns {Promise<Response>} The redirect or the page.
    */
   const handleGameRetire = async (c) => {
-    const away = turnedAway(c);
+    const away = _turnedAway(c);
 
     if (away !== null) return away;
 
     const body = await c.req.parseBody();
     const outcome = catalogue.setRetired(c.req.param('id'), body.retired === '1');
 
-    return outcome.ok ? goTo(c, LIST_PATH) : paintCatalogue(c, {notice: outcome.error.code});
+    return outcome.ok ? goTo(c, LIST_PATH) : _paintCatalogue(c, {notice: outcome.error.code});
   };
 
   /**
@@ -190,7 +190,7 @@ const CatalogueScreens = (config) => {
    * @returns {Response} The file.
    */
   const handleCatalogueExport = (c) => {
-    const away = turnedAway(c);
+    const away = _turnedAway(c);
 
     if (away !== null) return away;
 

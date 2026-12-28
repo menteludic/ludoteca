@@ -56,7 +56,7 @@ const ImportCollectionCommand = (config) => {
    * @param {boolean} wantsStore True when `--store` was given.
    * @returns {{inserted: number, updated: number} | null} What the catalogue did.
    */
-  const storeOf = (entries, wantsStore) => {
+  const _storeOf = (entries, wantsStore) => {
     if (!wantsStore) return null;
 
     if (config.catalogue === undefined || config.catalogue === null) {
@@ -78,7 +78,7 @@ const ImportCollectionCommand = (config) => {
     const importer = CollectionImport({dependencies, source: sourceOf(user), entry});
 
     const result = await importer.run();
-    const stored = storeOf(result.entries, args.includes('--store'));
+    const stored = _storeOf(result.entries, args.includes('--store'));
 
     if (out !== null) {
       write(out, `${JSON.stringify({

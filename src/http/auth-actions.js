@@ -52,7 +52,7 @@ const AuthActions = (config) => {
    * @param {{field?: string}} [params] Values the sentence may need.
    * @returns {Response} Problem response.
    */
-  const answerProblem = (c, code, params) => {
+  const _answerProblem = (c, code, params) => {
     const detail = messages.problems.details[code] ?? 'Algo ha fallado.';
     const body = problem.build(code, detail);
 
@@ -69,7 +69,7 @@ const AuthActions = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Response} The refusal.
    */
-  const answerValidation = (c) => answerProblem(c, 'VALIDATION');
+  const _answerValidation = (c) => _answerProblem(c, 'VALIDATION');
 
   /**
    * Sets the session cookie when the outcome opened one.
@@ -77,7 +77,7 @@ const AuthActions = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @param {*} value What the case of use answered.
    */
-  const setSessionCookie = (c, value) => {
+  const _setSessionCookie = (c, value) => {
     const session = /** @type {{token?: string, maxAgeSeconds?: number}} */ (value);
 
     if (session.token !== undefined) {
@@ -94,7 +94,7 @@ const AuthActions = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Promise<*>} The body.
    */
-  const bodyOf = async (c) => c.req.json().catch(() => ({}));
+  const _bodyOf = async (c) => c.req.json().catch(() => ({}));
 
   /**
    * Answers the outcome of a case of use, setting the cookie when it opens one.
@@ -104,10 +104,10 @@ const AuthActions = (config) => {
    * @param {number} status What to answer when it went well.
    * @returns {Response} The answer.
    */
-  const answerOutcome = (c, outcome, status) => {
-    if (!outcome.ok) return answerProblem(c, outcome.error.code, outcome.error.params);
+  const _answerOutcome = (c, outcome, status) => {
+    if (!outcome.ok) return _answerProblem(c, outcome.error.code, outcome.error.params);
 
-    setSessionCookie(c, outcome.value);
+    _setSessionCookie(c, outcome.value);
 
     const value = /** @type {{userId?: string}} */ (outcome.value);
     const body = value.userId === undefined ? {} : {user: {id: value.userId}};
@@ -121,13 +121,13 @@ const AuthActions = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {{userId: string} | {refusal: Response}} Who it is, or the answer.
    */
-  const sessionOf = (c) => {
+  const _sessionOf = (c) => {
     const token = cookie.read(c.req.header('cookie') ?? null);
     const outcome = auth.session({token: token ?? '', at: clock.nowMs()});
 
     return outcome.ok
       ? {userId: outcome.value.userId}
-      : {refusal: answerProblem(c, outcome.error.code)};
+      : {refusal: _answerProblem(c, outcome.error.code)};
   };
 
   /**
@@ -136,7 +136,7 @@ const AuthActions = (config) => {
    * @param {{userId: string} | {refusal: Response}} found What the session gave.
    * @returns {found is {userId: string}} True when there is a user behind it.
    */
-  const hasUser = (found) => 'userId' in found;
+  const _hasUser = (found) => 'userId' in found;
 
   /**
    * Signs an account up and opens its session (RF-101: immediate, no letter).
@@ -145,11 +145,11 @@ const AuthActions = (config) => {
    * @returns {Promise<Response>} Created, with the cookie set.
    */
   const handleSignUp = async (c) => {
-    const parsed = SIGN_UP.safeParse(await bodyOf(c));
+    const parsed = SIGN_UP.safeParse(await _bodyOf(c));
 
-    if (!parsed.success) return answerValidation(c);
+    if (!parsed.success) return _answerValidation(c);
 
-    return answerOutcome(c, auth.register({...parsed.data, at: clock.nowMs()}), CREATED);
+    return _answerOutcome(c, auth.register({...parsed.data, at: clock.nowMs()}), CREATED);
   };
 
   /**
@@ -159,11 +159,11 @@ const AuthActions = (config) => {
    * @returns {Promise<Response>} The session, or the refusal.
    */
   const handleSignIn = async (c) => {
-    const parsed = SIGN_IN.safeParse(await bodyOf(c));
+    const parsed = SIGN_IN.safeParse(await _bodyOf(c));
 
-    if (!parsed.success) return answerValidation(c);
+    if (!parsed.success) return _answerValidation(c);
 
-    return answerOutcome(c, auth.login({...parsed.data, at: clock.nowMs()}), OK);
+    return _answerOutcome(c, auth.login({...parsed.data, at: clock.nowMs()}), OK);
   };
 
   /**
@@ -188,15 +188,15 @@ const AuthActions = (config) => {
    * @returns {Promise<Response>} The profile, or the refusal.
    */
   const handleReadProfile = async (c) => {
-    const found = sessionOf(c);
+    const found = _sessionOf(c);
 
-    if (!hasUser(found)) return found.refusal;
+    if (!_hasUser(found)) return found.refusal;
 
     const outcome = profile.profile({userId: found.userId, viewerId: found.userId});
 
     return outcome.ok
       ? c.json(outcome.value, OK)
-      : answerProblem(c, outcome.error.code, outcome.error.params);
+      : _answerProblem(c, outcome.error.code, outcome.error.params);
   };
 
   /**
@@ -206,13 +206,13 @@ const AuthActions = (config) => {
    * @returns {Promise<Response>} The mask, or the refusal.
    */
   const handleUpdateProfile = async (c) => {
-    const found = sessionOf(c);
+    const found = _sessionOf(c);
 
-    if (!hasUser(found)) return found.refusal;
+    if (!_hasUser(found)) return found.refusal;
 
-    const parsed = PROFILE.safeParse(await bodyOf(c));
+    const parsed = PROFILE.safeParse(await _bodyOf(c));
 
-    if (!parsed.success) return answerValidation(c);
+    if (!parsed.success) return _answerValidation(c);
 
     const outcome = profile.updateProfile({
       userId: found.userId, dni: parsed.data.dni, at: clock.nowMs(),
@@ -220,7 +220,7 @@ const AuthActions = (config) => {
 
     return outcome.ok
       ? c.json(outcome.value, OK)
-      : answerProblem(c, outcome.error.code, outcome.error.params);
+      : _answerProblem(c, outcome.error.code, outcome.error.params);
   };
 
   /**
@@ -231,11 +231,11 @@ const AuthActions = (config) => {
    * @returns {Promise<Response>} Accepted.
    */
   const handleForgotPassword = async (c) => {
-    const parsed = FORGOT.safeParse(await bodyOf(c));
+    const parsed = FORGOT.safeParse(await _bodyOf(c));
 
-    if (!parsed.success) return answerValidation(c);
+    if (!parsed.success) return _answerValidation(c);
 
-    return answerOutcome(c, recovery.requestReset({...parsed.data, at: clock.nowMs()}), OK);
+    return _answerOutcome(c, recovery.requestReset({...parsed.data, at: clock.nowMs()}), OK);
   };
 
   /**
@@ -245,11 +245,11 @@ const AuthActions = (config) => {
    * @returns {Promise<Response>} The account, or the refusal.
    */
   const handleResetPassword = async (c) => {
-    const parsed = RESET.safeParse(await bodyOf(c));
+    const parsed = RESET.safeParse(await _bodyOf(c));
 
-    if (!parsed.success) return answerValidation(c);
+    if (!parsed.success) return _answerValidation(c);
 
-    return answerOutcome(c, recovery.resetPassword({...parsed.data, at: clock.nowMs()}), OK);
+    return _answerOutcome(c, recovery.resetPassword({...parsed.data, at: clock.nowMs()}), OK);
   };
 
   return Object.freeze({

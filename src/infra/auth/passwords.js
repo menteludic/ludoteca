@@ -78,7 +78,7 @@ const Passwords = (config) => {
    * @param {*} stored Value read from the database.
    * @returns {string[]} Its fields, or an empty list.
    */
-  const asFields = (stored) => (utilities.isString(stored) ? stored.split('$') : []);
+  const _asFields = (stored) => (utilities.isString(stored) ? stored.split('$') : []);
 
   /**
    * Tells whether a list of fields has the shape of a stored value.
@@ -92,7 +92,7 @@ const Passwords = (config) => {
    * @param {string[]} fields Fields of a stored value.
    * @returns {(index: number) => boolean} Predicate.
    */
-  const isWorkFactorAt = (fields) =>
+  const _isWorkFactorAt = (fields) =>
     (/** @type {number} */ index) => utilities.isPositiveWholeNumber(fields[index]);
 
   /**
@@ -101,9 +101,9 @@ const Passwords = (config) => {
    * @param {string[]} fields Fields of a stored value.
    * @returns {boolean} True when the shape is right, whatever the factors are.
    */
-  const isWellFormed = (fields) => fields.length === STORED_FIELDS
+  const _isWellFormed = (fields) => fields.length === STORED_FIELDS
     && fields[0] === 'scrypt'
-    && R.all(isWorkFactorAt(fields), WORK_FACTOR_FIELDS);
+    && R.all(_isWorkFactorAt(fields), WORK_FACTOR_FIELDS);
 
   /**
    * Tells whether a value read from the database has the shape of a stored
@@ -112,7 +112,7 @@ const Passwords = (config) => {
    * @param {*} stored Value read from the database.
    * @returns {boolean} True when it can be read.
    */
-  const isStoredValue = R.compose(isWellFormed, asFields);
+  const _isStoredValue = R.compose(_isWellFormed, _asFields);
 
   /**
    * Reads the work factors of a stored value.
@@ -120,7 +120,7 @@ const Passwords = (config) => {
    * @param {string[]} fields Fields of a stored value.
    * @returns {{N: number, r: number, p: number}} Its work factors.
    */
-  const factorsOf = (fields) => ({
+  const _factorsOf = (fields) => ({
     N: Number(fields[N_FIELD]),
     r: Number(fields[R_FIELD]),
     p: Number(fields[P_FIELD]),
@@ -132,8 +132,8 @@ const Passwords = (config) => {
    * @param {string[]} fields Fields of a stored value.
    * @returns {boolean} True when they are the current ones.
    */
-  const hasCurrentFactors = (fields) => {
-    const factors = factorsOf(fields);
+  const _hasCurrentFactors = (fields) => {
+    const factors = _factorsOf(fields);
 
     return factors.N === N && factors.r === R_FACTOR && factors.p === P_FACTOR;
   };
@@ -144,7 +144,7 @@ const Passwords = (config) => {
    * @param {*} stored Value read from the database.
    * @returns {boolean} True when no rewrite is needed.
    */
-  const isCurrentStored = R.compose(hasCurrentFactors, asFields);
+  const _isCurrentStored = R.compose(_hasCurrentFactors, _asFields);
 
   /**
    * Tells whether a stored value has to be rewritten on the next login.
@@ -152,7 +152,7 @@ const Passwords = (config) => {
    * @param {*} stored Value read from the database.
    * @returns {boolean} True when the factors are older, or the value is broken.
    */
-  const needsRehash = R.complement(isCurrentStored);
+  const needsRehash = R.complement(_isCurrentStored);
 
   /**
    * Decodes the salt and the key of a stored value.
@@ -161,7 +161,7 @@ const Passwords = (config) => {
    * @returns {{salt: Buffer, key: Buffer} | null} The parts, or `null` when the
    *   fields are not there.
    */
-  const decode = (fields) => {
+  const _decode = (fields) => {
     const saltB64 = fields[SALT_FIELD];
     const hashB64 = fields[HASH_FIELD];
     if (saltB64 === undefined || hashB64 === undefined) return null;
@@ -175,7 +175,7 @@ const Passwords = (config) => {
    * @param {{salt: Buffer, key: Buffer}} parts Salt and derived key.
    * @returns {boolean} True when both sizes are right.
    */
-  const hasRightSizes = ({salt, key}) => salt.length === SALT_BYTES && key.length === KEY_BYTES;
+  const _hasRightSizes = ({salt, key}) => salt.length === SALT_BYTES && key.length === KEY_BYTES;
 
   /**
    * Tells whether a password meets the policy.
@@ -183,7 +183,7 @@ const Passwords = (config) => {
    * @param {*} password Password candidate.
    * @returns {boolean} True when it can be hashed.
    */
-  const isAcceptable = R.both(utilities.isString, utilities.hasLengthAtLeast(MIN_PASSWORD_LENGTH));
+  const _isAcceptable = R.both(utilities.isString, utilities.hasLengthAtLeast(MIN_PASSWORD_LENGTH));
 
   /**
    * Applies the password policy.
@@ -191,7 +191,7 @@ const Passwords = (config) => {
    * @param {*} password Password candidate.
    * @returns {string | null} The reason it is refused, or `null` when it passes.
    */
-  const validateLength = R.ifElse(isAcceptable, R.always(null), R.always(TOO_SHORT));
+  const validateLength = R.ifElse(_isAcceptable, R.always(null), R.always(TOO_SHORT));
 
   /**
    * Hashes a password with a fresh salt.
@@ -232,14 +232,14 @@ const Passwords = (config) => {
    * @returns {boolean} True when the password matches.
    */
   const matches = (password, stored) => {
-    if (!utilities.isString(password) || password === '' || !isStoredValue(stored)) return false;
+    if (!utilities.isString(password) || password === '' || !_isStoredValue(stored)) return false;
 
-    const fields = asFields(stored);
-    const parts = decode(fields);
-    if (parts === null || !hasRightSizes(parts)) return false;
+    const fields = _asFields(stored);
+    const parts = _decode(fields);
+    if (parts === null || !_hasRightSizes(parts)) return false;
 
     const derived = scryptSync(password, parts.salt, parts.key.length,
-      {...factorsOf(fields), maxmem: MAX_MEM});
+      {..._factorsOf(fields), maxmem: MAX_MEM});
 
     return timingSafeEqual(derived, parts.key);
   };

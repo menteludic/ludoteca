@@ -56,7 +56,7 @@ const EventScreens = (config) => {
    * @param {import('hono').Context} c Hono context.
    * @returns {Response | null} The refusal, or `null`.
    */
-  const refusalOf = (c) => {
+  const _refusalOf = (c) => {
     const person = personOf(c);
 
     if (person === null) return goTo(c, '/login');
@@ -70,7 +70,7 @@ const EventScreens = (config) => {
    * @param {*} view What the use case answered.
    * @returns {Record<string, string>} The draft of the form.
    */
-  const writtenOf = (view) => ({
+  const _writtenOf = (view) => ({
     name: view.name,
     description: view.description,
     instructions: view.instructions,
@@ -95,7 +95,7 @@ const EventScreens = (config) => {
    * @param {string} zone IANA zone name of the event.
    * @returns {(slot: {id: string, startsAt: string, endsAt: string}) => *} The builder.
    */
-  const slotWith = (zone) => (slot) => ({
+  const _slotWith = (zone) => (slot) => ({
     id: slot.id,
     startsText: timeText(slot.startsAt, zone),
     endsText: timeText(slot.endsAt, zone),
@@ -112,7 +112,7 @@ const EventScreens = (config) => {
    *   What to paint besides the event.
    * @returns {Response} The page, or a redirect when the event is not there.
    */
-  const paintEventAdmin = (c, id, extra = {}) => {
+  const _paintEventAdmin = (c, id, extra = {}) => {
     const found = events.adminView(id, clock.toIso(clock.nowMs()));
 
     if (!found.ok) return goTo(c, ADMIN_PATH);
@@ -125,10 +125,10 @@ const EventScreens = (config) => {
       state: view.state,
       startsText: timeText(view.startsAt, view.timezone),
       endsText: timeText(view.endsAt, view.timezone),
-      draft: extra.draft ?? writtenOf(view),
+      draft: extra.draft ?? _writtenOf(view),
       errors: extra.errors ?? [],
       refused: extra.refused ?? false,
-      slots: view.slots.map(slotWith(view.timezone)),
+      slots: view.slots.map(_slotWith(view.timezone)),
       slotDraft: extra.slotDraft ?? {startsAt: '', endsAt: ''},
       slotError: extra.slotError ?? null,
       notice: extra.notice ?? null,
@@ -143,11 +143,11 @@ const EventScreens = (config) => {
    * @returns {Response} The page or a refusal.
    */
   const handleAdminEvent = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
-    return paintEventAdmin(c, c.req.param('id') ?? '');
+    return _paintEventAdmin(c, c.req.param('id') ?? '');
   };
 
   /**
@@ -157,7 +157,7 @@ const EventScreens = (config) => {
    * @returns {Promise<Response>} The screen, or the form with its mistakes.
    */
   const handleAdminUpdate = async (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -168,7 +168,7 @@ const EventScreens = (config) => {
     if (!updated.ok) {
       return updated.error.code === 'NOT_FOUND'
         ? goTo(c, ADMIN_PATH)
-        : paintEventAdmin(c, id, {draft: written,
+        : _paintEventAdmin(c, id, {draft: written,
           errors: updated.error.params?.fields ?? [], refused: true});
     }
 
@@ -185,7 +185,7 @@ const EventScreens = (config) => {
    * @returns {Promise<Response>} The screen, or the form with its mistake.
    */
   const handleAdminAddSlot = async (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -205,7 +205,7 @@ const EventScreens = (config) => {
     if (!added.ok) {
       return added.error.code === 'NOT_FOUND'
         ? goTo(c, ADMIN_PATH)
-        : paintEventAdmin(c, id, {slotDraft: typed,
+        : _paintEventAdmin(c, id, {slotDraft: typed,
           slotError: {field: 'slot', code: String(added.error.params?.field ?? '')}});
     }
 
@@ -219,7 +219,7 @@ const EventScreens = (config) => {
    * @returns {Response} The screen.
    */
   const handleAdminRemoveSlot = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -228,7 +228,7 @@ const EventScreens = (config) => {
 
     return removed.ok
       ? goTo(c, `/admin/events/${id}`)
-      : paintEventAdmin(c, id, {notice: removed.error.code});
+      : _paintEventAdmin(c, id, {notice: removed.error.code});
   };
 
   /**
@@ -238,7 +238,7 @@ const EventScreens = (config) => {
    * @returns {Response} The screen.
    */
   const handleAdminClose = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -247,7 +247,7 @@ const EventScreens = (config) => {
 
     return closed.ok
       ? goTo(c, `/admin/events/${id}`)
-      : paintEventAdmin(c, id, {notice: closed.error.code});
+      : _paintEventAdmin(c, id, {notice: closed.error.code});
   };
 
   /**
@@ -257,7 +257,7 @@ const EventScreens = (config) => {
    * @returns {Response} The screen.
    */
   const handleAdminReopen = (c) => {
-    const refusal = refusalOf(c);
+    const refusal = _refusalOf(c);
 
     if (refusal !== null) return refusal;
 
@@ -266,7 +266,7 @@ const EventScreens = (config) => {
 
     return reopened.ok
       ? goTo(c, `/admin/events/${id}`)
-      : paintEventAdmin(c, id, {notice: reopened.error.code});
+      : _paintEventAdmin(c, id, {notice: reopened.error.code});
   };
 
   return Object.freeze({

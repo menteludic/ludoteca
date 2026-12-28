@@ -64,7 +64,7 @@ const ScreenActions = (config) => {
    *   refused?: boolean}} [extra] What to paint besides the list.
    * @returns {Response} The page.
    */
-  const paintAdmin = (c, extra = {}) => paint(c, pages.admin, {
+  const _paintAdmin = (c, extra = {}) => paint(c, pages.admin, {
     events: events.list(clock.toIso(clock.nowMs())).map((/** @type {*} */ event) => {
       const {id, name, state, startsAt, endsAt, timezone} = /** @type {*} */ (event);
 
@@ -140,7 +140,7 @@ const ScreenActions = (config) => {
     if (person === null) return goTo(c, '/login');
     if (!person.isAdmin) return goTo(c, ADMIN_PATH);
 
-    return paintAdmin(c);
+    return _paintAdmin(c);
   };
 
   /**
@@ -158,7 +158,7 @@ const ScreenActions = (config) => {
     const created = events.create(draft, person.userId);
 
     if (!created.ok) {
-      return paintAdmin(c, {draft: written, errors: created.error.params?.fields ?? [],
+      return _paintAdmin(c, {draft: written, errors: created.error.params?.fields ?? [],
         refused: true});
     }
 
