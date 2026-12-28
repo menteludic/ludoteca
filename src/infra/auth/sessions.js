@@ -102,6 +102,14 @@ const Sessions = (config) => {
   const isToken = (token) => utilities.isString(token) && token !== '';
 
   /**
+   * Reads an instant the database may have left empty.
+   *
+   * @param {string | null} stored Instant as it is stored, or nothing.
+   * @returns {number | null} The instant in milliseconds, or `null`.
+   */
+  const instantOf = (stored) => (stored === null ? null : clock.toMs(stored));
+
+  /**
    * Reads the row behind a token, with its instants already in milliseconds.
    *
    * @param {string} token Token the person holds.
@@ -121,8 +129,8 @@ const Sessions = (config) => {
       userId: stored.user_id,
       kind: stored.kind,
       expiresAt: clock.toMs(stored.expires_at),
-      lastSeenAt: stored.last_seen_at === null ? null : clock.toMs(stored.last_seen_at),
-      revokedAt: stored.revoked_at === null ? null : clock.toMs(stored.revoked_at),
+      lastSeenAt: instantOf(stored.last_seen_at),
+      revokedAt: instantOf(stored.revoked_at),
     };
   };
 
@@ -149,6 +157,19 @@ const Sessions = (config) => {
   };
 
   /**
+   * Counts the call as activity and says who is behind the token.
+   *
+   * @param {{id: string, userId: string, kind: string}} row The session found.
+   * @param {number} at The instant.
+   * @returns {{sessionId: string, userId: string, kind: string}} The owner.
+   */
+  const touchAndAnswer = (row, at) => {
+    database.prepare(TOUCH_SESSION).run(clock.toIso(at), row.id);
+
+    return {sessionId: row.id, userId: row.userId, kind: row.kind};
+  };
+
+  /**
    * Tells who is behind a token, and counts the call as activity.
    *
    * @param {{token: string, at: number}} input Token and the instant.
@@ -156,14 +177,11 @@ const Sessions = (config) => {
    *   owner, or `null` when the session is not there, was revoked or has died.
    */
   const identify = ({token, at}) => {
-    if (!isToken(token)) return null;
+    const row = isToken(token) ? rowOf(token) : null;
 
-    const row = rowOf(token);
-    if (row === null || !rules.isUsable({row, at})) return null;
-
-    database.prepare(TOUCH_SESSION).run(clock.toIso(at), row.id);
-
-    return {sessionId: row.id, userId: row.userId, kind: row.kind};
+    // The narrowing travels in the same expression: `rules.isUsable` cannot tell
+    // the compiler that the row is there.
+    return row !== null && rules.isUsable({row, at}) ? touchAndAnswer(row, at) : null;
   };
 
   /**
