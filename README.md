@@ -29,6 +29,16 @@ se reconoce por su identificador de Ludoya, así que la segunda pasada actualiza
 en vez de duplicar. De las 700 entradas que sirve la asociación quedan 678
 juegos: 22 expansiones vienen repetidas con el mismo identificador (ADR-024).
 
+Las fotos se descargan una vez, aparte, a `IMAGES_DIR`:
+
+```sh
+node src/cli.js import:images
+```
+
+También se puede repetir: lo que ya tiene su fichero se deja en paz y lo que
+falló se intenta otra vez. Sólo se descarga de `images.ludoya.com`, sólo lo que
+sea una imagen y con un tope de tamaño (SEC-17).
+
 La aplicación nunca consulta a Ludoya mientras sirve una página: si la fuente
 cierra, el servicio sigue igual. La decisión y sus consecuencias están en
 `docs/anexos/a-decisiones-adr.md` (ADR-023).
