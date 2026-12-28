@@ -7,9 +7,11 @@ Pensado para un evento real: 600 juegos, 1.500 asistentes al día, 120 préstamo
 ## Estado
 
 **En construcción, desplegado.** Hay servicio con `/health`, base de datos con
-migraciones, alta y entrada de personas, perfil con DNI cifrado, sesiones y
-recuperación de contraseña. Faltan roles, eventos, catálogo, préstamo y la
-interfaz. El plan por pasos está en `docs/plan-de-implementacion.md`.
+migraciones, alta y entrada de personas, perfil con DNI cifrado, sesiones,
+recuperación de contraseña, roles, eventos con sus franjas y su página pública, y
+el catálogo importado de Ludoya con su pantalla de administración. Faltan el
+préstamo, el mostrador, las estadísticas y la interfaz del jugador. El plan por
+pasos está en `docs/plan-de-implementacion.md`.
 
 ## De dónde salen los datos
 
@@ -26,6 +28,16 @@ la copia en JSON. El comando se puede repetir sobre la misma colección: un jueg
 se reconoce por su identificador de Ludoya, así que la segunda pasada actualiza
 en vez de duplicar. De las 700 entradas que sirve la asociación quedan 678
 juegos: 22 expansiones vienen repetidas con el mismo identificador (ADR-024).
+
+Las fotos se descargan una vez, aparte, a `IMAGES_DIR`:
+
+```sh
+node src/cli.js import:images
+```
+
+También se puede repetir: lo que ya tiene su fichero se deja en paz y lo que
+falló se intenta otra vez. Sólo se descarga de `images.ludoya.com`, sólo lo que
+sea una imagen y con un tope de tamaño (SEC-17).
 
 La aplicación nunca consulta a Ludoya mientras sirve una página: si la fuente
 cierra, el servicio sigue igual. La decisión y sus consecuencias están en

@@ -25,6 +25,8 @@ const ADMIN_PATH = '/admin/events';
  * @typedef {object} ScreenActionsConfig
  * @property {import('../domain/dependencies.js').DependenciesShape} dependencies Checks.
  * @property {import('../app/events.js').EventsUseShape} events Use cases.
+ * @property {import('../app/catalogue.js').CatalogueUseShape} catalogue Use cases of the
+ *   catalogue, which the screen of the catalogue reads.
  * @property {{login: Function, logout: Function, session: Function}} auth Sessions.
  * @property {{rolesOf: (userId: string) => string[]}} users Roles.
  * @property {{read: (header: string | null) => string | null}} cookie Session cookie.
@@ -32,7 +34,7 @@ const ADMIN_PATH = '/admin/events';
  *   clear: () => string}} sessionCookie Header of the session.
  * @property {{nowMs: () => number, toIso: (ms: number) => string}} clock Instants.
  * @property {{render: (parts: {title: string, body: *}) => string}} template Document.
- * @property {{login: *, admin: *, notFound: *, eventAdmin: *}} pages Screens.
+ * @property {{login: *, admin: *, notFound: *, eventAdmin: *, catalogue: *}} pages Screens.
  * @property {{toIso: (written: string, zone: string) => string | null,
  *   toWritten: (iso: string, zone: string) => string | null}} localInstant Wall clocks.
  * @property {(iso: string, zone: string) => string} timeText Writes an instant.

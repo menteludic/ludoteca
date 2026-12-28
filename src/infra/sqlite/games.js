@@ -1,5 +1,5 @@
 /**
- * The catalogue: the games the association owns, as the application reads them.
+ * The catalogue as the importer writes it and a player searches it.
  *
  * Importing is a one-shot that happens off the request path, and it can be run
  * again over the same collection: a game is recognised by the identifier it has
@@ -7,38 +7,41 @@
  * player searches on is stored normalised beside the name that is shown, so the
  * search uses an index instead of reading the whole table.
  *
- * A retired game stays in the table — it may be on loan, and its history has to
- * survive — and only leaves the list and the search.
+ * What somebody does by hand — writing a game, copying one, taking one out of
+ * the catalogue — is `game-admin.js`. The row itself is read the same way on
+ * both sides, in `game-row.js`.
  */
 
+import {GameRow} from './game-row.js';
 import {GameSearch} from '../../domain/game-search.js';
 
-/** The columns of a game, as the module hands them out. */
-const SELECT_GAME = `
-  SELECT id, external_id, slug, name, search_name, year, min_players, max_players,
-         min_minutes, max_minutes, image_url, image_path, image_status, is_expansion,
-         base_external_id, retired, created_at
-  FROM games
-`;
-const SELECT_BY_EXTERNAL = `${SELECT_GAME} WHERE external_id = ?`;
-const SELECT_ALL = `${SELECT_GAME} ORDER BY search_name`;
-const SELECT_SEARCH = `${SELECT_GAME}
+const SELECT_BY_EXTERNAL = `${GameRow().columns} WHERE external_id = ?`;
+const SELECT_SEARCH = `${GameRow().columns}
   WHERE retired = 0 AND (? = '' OR search_name LIKE ?)
   ORDER BY search_name
   LIMIT ?`;
+const SELECT_PENDING_IMAGES = `${GameRow().columns}
+  WHERE image_status IN ('pending', 'error') AND image_url IS NOT NULL
+  ORDER BY name
+  LIMIT ?`;
+const UPDATE_IMAGE = 'UPDATE games SET image_path = ?, image_status = ? WHERE id = ?';
 const INSERT_GAME = `
   INSERT INTO games (id, external_id, slug, name, search_name, year, min_players,
     max_players, min_minutes, max_minutes, image_url, image_status, is_expansion,
     base_external_id, retired, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, 0, ?)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
 `;
 const UPDATE_GAME = `
   UPDATE games SET slug = ?, name = ?, search_name = ?, year = ?, min_players = ?,
-    max_players = ?, min_minutes = ?, max_minutes = ?, image_url = ?, is_expansion = ?,
-    base_external_id = ?
+    max_players = ?, min_minutes = ?, max_minutes = ?, image_url = ?, image_status = ?,
+    image_path = ?, is_expansion = ?, base_external_id = ?
   WHERE external_id = ?
 `;
-const UPDATE_RETIRED = 'UPDATE games SET retired = ? WHERE id = ?';
+
+/** State of an image that is waiting for its download. */
+const PENDING = 'pending';
+/** State of a game whose source serves no image. */
+const NONE = 'none';
 
 /** Everything a page of results carries when the caller does not say. */
 const DEFAULT_LIMIT = 200;
@@ -47,24 +50,7 @@ const DEFAULT_LIMIT = 200;
 const NEEDED = ['database', 'newId'];
 
 /**
- * @typedef {object} Game
- * @property {string} id Row identifier.
- * @property {string | null} externalId Identifier in the source, or `null`.
- * @property {string | null} slug Readable identifier.
- * @property {string} name Name shown.
- * @property {string | null} searchName Name as the search compares it.
- * @property {number | null} year Year of publication.
- * @property {number | null} minPlayers Fewest players.
- * @property {number | null} maxPlayers Most players.
- * @property {number | null} minMinutes Shortest play, in minutes.
- * @property {number | null} maxMinutes Longest play, in minutes.
- * @property {string | null} imageUrl Where the image is, before it is downloaded.
- * @property {string | null} imagePath Where the image was stored, if it was.
- * @property {string | null} imageStatus `pending`, `ok`, `none` or `error`.
- * @property {boolean} isExpansion True when it expands another game.
- * @property {string | null} baseExternalId Game it expands, if any.
- * @property {boolean} retired True when it is out of the catalogue.
- * @property {string} createdAt When the row was created.
+ * @typedef {import('./game-row.js').Game} Game
  */
 
 /**
@@ -78,11 +64,7 @@ const NEEDED = ['database', 'newId'];
  * Builds the catalogue repository.
  *
  * @param {GamesConfig} config Dependencies, all of them injected.
- * @returns {{upsertMany: (entries: import('../../domain/collection-entry.js').Entry[],
- *   now: string) => {inserted: number, updated: number},
- *   findByExternalId: (externalId: string) => Game | null,
- *   search: (term: string, limit?: number) => Game[], all: () => Game[],
- *   setRetired: (input: {id: string, retired: boolean}) => boolean}} Frozen module.
+ * @returns {GamesShape} Frozen module.
  */
 const Games = (config) => {
   const {dependencies} = config ?? {};
@@ -93,42 +75,34 @@ const Games = (config) => {
 
   const deps = requireAll('Games', NEEDED, config ?? {});
   const {database, newId} = deps;
+  const {toGame} = GameRow();
   const {normalize} = GameSearch();
 
   /**
-   * Turns one row into the shape the module hands out.
+   * Reads the state an image starts in: waiting when there is an address to
+   * fetch, and out of the queue when the source served none — a game that will
+   * never have an image is not «waiting».
    *
-   * @param {object} row Row as the database returns it.
-   * @returns {Game} The game.
+   * @param {string | null | undefined} imageUrl Address the source served.
+   * @returns {string} The state.
    */
-  const toGame = (row) => {
-    const stored = /** @type {{id: string, external_id: string | null,
-      slug: string | null, name: string, search_name: string | null,
-      year: number | null, min_players: number | null, max_players: number | null,
-      min_minutes: number | null, max_minutes: number | null, image_url: string | null,
-      image_path: string | null, image_status: string | null, is_expansion: number,
-      base_external_id: string | null, retired: number, created_at: string}} */ (row);
+  const initialImageState = (imageUrl) => (imageUrl === null || imageUrl === undefined
+    ? NONE
+    : PENDING);
 
-    return {
-      id: stored.id,
-      externalId: stored.external_id,
-      slug: stored.slug,
-      name: stored.name,
-      searchName: stored.search_name,
-      year: stored.year,
-      minPlayers: stored.min_players,
-      maxPlayers: stored.max_players,
-      minMinutes: stored.min_minutes,
-      maxMinutes: stored.max_minutes,
-      imageUrl: stored.image_url,
-      imagePath: stored.image_path,
-      imageStatus: stored.image_status,
-      isExpansion: stored.is_expansion === 1,
-      baseExternalId: stored.base_external_id,
-      retired: stored.retired === 1,
-      createdAt: stored.created_at,
-    };
-  };
+  /**
+   * Reads what happens to the image of a game that is imported again: the same
+   * address keeps the file it already has, and a different one throws it away
+   * and goes back to waiting, because the file that is stored is the old
+   * picture.
+   *
+   * @param {Game} known Row as it is.
+   * @param {string | null} imageUrl Address the source serves now.
+   * @returns {{status: string, path: string | null}} What to record.
+   */
+  const imageAfter = (known, imageUrl) => (known.imageUrl === imageUrl
+    ? {status: known.imageStatus ?? NONE, path: known.imagePath}
+    : {status: initialImageState(imageUrl), path: null});
 
   /**
    * Reads one game by the identifier it has in its source.
@@ -159,16 +133,19 @@ const Games = (config) => {
         newId(), entry.externalId, entry.slug ?? null, entry.name, searchName,
         entry.yearPublished ?? null, entry.minPlayers ?? null, entry.maxPlayers ?? null,
         entry.minMinutes ?? null, entry.maxMinutes ?? null, entry.imageUrl ?? null,
-        entry.isExpansion === true ? 1 : 0, entry.baseExternalId ?? null, now,
+        initialImageState(entry.imageUrl), entry.isExpansion === true ? 1 : 0,
+        entry.baseExternalId ?? null, now,
       );
 
       return 'inserted';
     }
 
+    const image = imageAfter(known, entry.imageUrl ?? null);
+
     database.prepare(UPDATE_GAME).run(
       entry.slug ?? null, entry.name, searchName, entry.yearPublished ?? null,
       entry.minPlayers ?? null, entry.maxPlayers ?? null, entry.minMinutes ?? null,
-      entry.maxMinutes ?? null, entry.imageUrl ?? null,
+      entry.maxMinutes ?? null, entry.imageUrl ?? null, image.status, image.path,
       entry.isExpansion === true ? 1 : 0, entry.baseExternalId ?? null,
       entry.externalId,
     );
@@ -219,26 +196,33 @@ const Games = (config) => {
   };
 
   /**
-   * Reads the whole catalogue, retired games included.
+   * Reads the games whose image is still waiting for its download.
    *
-   * @returns {Game[]} Every game, ordered by name.
-   */
-  const all = () => /** @type {object[]} */ (database.prepare(SELECT_ALL).all()).map(toGame);
-
-  /**
-   * Takes a game out of the catalogue, or puts it back.
+   * A download that failed is offered again: the import is manual and can be run
+   * as many times as somebody wants, and a source that was down for an hour does
+   * not have to be remembered by hand.
    *
-   * @param {{id: string, retired: boolean}} input Game and what to do with it.
-   * @returns {boolean} True when there was a game to change.
+   * @param {number} [limit] How many at most.
+   * @returns {Game[]} The games, ordered by name.
    */
-  const setRetired = ({id, retired}) => {
-    const result = /** @type {{changes: number | bigint}} */ (
-      database.prepare(UPDATE_RETIRED).run(retired ? 1 : 0, id));
+  const pendingImages = (limit = DEFAULT_LIMIT) => {
+    const rows = database.prepare(SELECT_PENDING_IMAGES).all(limit);
 
-    return Number(result.changes) > 0;
+    return /** @type {object[]} */ (rows).map(toGame);
   };
 
-  return Object.freeze({upsertMany, findByExternalId, search, all, setRetired});
+  /**
+   * Records where the image of a game was stored and how the download went.
+   *
+   * @param {string} id Row identifier.
+   * @param {{path: string | null, status: string}} image Where it is and how it went.
+   * @returns {void}
+   */
+  const setImage = (id, image) => {
+    database.prepare(UPDATE_IMAGE).run(image.path, image.status, id);
+  };
+
+  return Object.freeze({upsertMany, findByExternalId, search, pendingImages, setImage});
 };
 
 /**
@@ -247,8 +231,8 @@ const Games = (config) => {
  *   now: string) => {inserted: number, updated: number}} upsertMany
  * @property {(externalId: string) => Game | null} findByExternalId
  * @property {(term: string, limit?: number) => Game[]} search
- * @property {() => Game[]} all
- * @property {(input: {id: string, retired: boolean}) => boolean} setRetired
+ * @property {(limit?: number) => Game[]} pendingImages
+ * @property {(id: string, image: {path: string | null, status: string}) => void} setImage
  */
 
 export {Games};

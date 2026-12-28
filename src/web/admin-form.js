@@ -9,16 +9,22 @@
  * (the group of ways of signing in, which the browser cannot require), and the
  * same sentences describe both.
  *
+ * The pieces every form of the administration shares — the labelled field and
+ * the summary — are `form-fields.js`; what is here is the list of fields of an
+ * event and the group of ways of signing in.
+ *
  * Where the form posts, what its heading says and whether it asks for the first
  * window arrive in the view: the alta and the edition share every field and
  * differ only in those three.
  */
 
+import {FormFields} from './form-fields.js';
+
 /**
- * @typedef {object} Refusal
- * @property {string} field Input that has to be corrected.
- * @property {string} code Reason, key of the sentence.
- * @property {{min?: number, max?: number}} [params] Values the sentence needs.
+ * @typedef {import('./form-fields.js').Refusal} Refusal
+ */
+/**
+ * @typedef {import('./form-fields.js').FieldRow} FieldRow
  */
 /**
  * @typedef {object} AdminFormView
@@ -29,14 +35,6 @@
  * @property {string} [heading] Heading above the form.
  * @property {string} [submit] Text of the button.
  * @property {boolean} [withFirstSlot] True to ask for the first window.
- */
-/**
- * @typedef {object} FieldRow
- * @property {string} name Input name.
- * @property {string} label Its label.
- * @property {string} [kind] Input type, or `area` for a textarea.
- * @property {Record<string, string>} [rules] Native rules the input carries.
- * @property {boolean} [isRequired] False when the rules allow it empty.
  */
 
 /** Where the form of a new event posts. */
@@ -69,8 +67,6 @@ const AdminForm = (config) => {
    */
   const text = (key) => /** @type {string} */ (texts[key] ?? '');
 
-  const hints = /** @type {Record<string, string>} */ (texts.hints ?? {});
-  const reasons = /** @type {Record<string, string>} */ (texts.errors ?? {});
   const zones = /** @type {string[]} */ (texts.zones ?? []);
 
   /**
@@ -103,98 +99,7 @@ const AdminForm = (config) => {
     access: text('accessHeading'),
   });
 
-  const hintOf = (/** @type {string} */ name) => hints[name] ?? '';
-
-  const labelOf = (/** @type {string} */ field) => LABELS[field] ?? '';
-
-  /**
-   * Fills the holes of a sentence of the catalogue.
-   *
-   * @param {string} sentence Sentence with `{name}` style holes.
-   * @param {Record<string, *>} values What goes in each hole.
-   * @returns {string} The sentence, ready to be written as text.
-   */
-  const filled = (sentence, values) => Object.entries(values)
-    .reduce((written, [key, value]) => written.replace(`{${key}}`, String(value)), sentence);
-
-  /**
-   * Writes the sentence of one refusal.
-   *
-   * @param {Refusal} error One refusal.
-   * @returns {string} The sentence.
-   */
-  const sentenceOf = (error) => filled(reasons[error.code] ?? '', error.params ?? {});
-
-  /**
-   * Finds the refusal of a field, when the rules refused it.
-   *
-   * @param {Refusal[]} errors Every refusal.
-   * @param {string} name Field.
-   * @returns {Refusal | null} Its refusal, or `null`.
-   */
-  const refusalOf = (errors, name) => {
-    const isAbout = (/** @type {Refusal} */ error) => error.field === name;
-
-    return errors.find(isAbout) ?? null;
-  };
-
-  /**
-   * Builds the ids an input points at, so a reader hears its help and its error.
-   *
-   * @param {Refusal[]} errors Every refusal.
-   * @param {string} name Field.
-   * @returns {string | null} The ids, or `null` when there is nothing to hear.
-   */
-  const describedByOf = (errors, name) => {
-    const ids = [];
-
-    if (hintOf(name) !== '') ids.push(`${name}-hint`);
-    if (refusalOf(errors, name) !== null) ids.push(`${name}-error`);
-
-    return ids.length === 0 ? null : ids.join(' ');
-  };
-
-  /**
-   * Marks a required field with an asterisk, or names an optional one.
-   *
-   * @param {boolean} isRequired Whether the rules require it.
-   * @returns {*} The mark.
-   */
-  const markOf = (isRequired) => (isRequired
-    ? h('span.mark', {attrs: {'aria-hidden': 'true'}}, ' *')
-    : h('span.opt', ` (${text('optional')})`));
-
-  /**
-   * Builds one labelled field with its help, its rules and its mistake.
-   *
-   * @param {FieldRow & {value: string, errors: Refusal[]}} field Field.
-   * @returns {*} The block.
-   */
-  const fieldOf = ({name, label, kind = 'text', value, errors, isRequired = true, rules = {}}) => {
-    const hint = hintOf(name);
-    const refusal = refusalOf(errors, name);
-    const described = describedByOf(errors, name);
-    const base = {
-      id: name,
-      name,
-      ...(isRequired ? {required: 'required'} : {}),
-      ...(described === null ? {} : {'aria-describedby': described}),
-      ...(refusal === null ? {} : {'aria-invalid': 'true'}),
-    };
-
-    const input = kind === 'area'
-      ? h('textarea', {attrs: {...base, rows: '3'}}, value)
-      : h('input', {attrs: {...base, type: kind, value, ...rules}});
-
-    return h('div.field', [
-      h('label', {attrs: {for: name}}, [label, markOf(isRequired)]),
-      input,
-      hint === '' ? null : h('p.hint', {attrs: {id: `${name}-hint`}}, hint),
-      refusal === null
-        ? null
-        : h('em.error', {attrs: {id: `${name}-error`, role: 'alert'}}, sentenceOf(refusal)),
-    ]);
-  };
+  const fields = FormFields({html: config.html, texts, labels: LABELS});
 
   const boxOf = (/** @type {{name: string, label: string, checked: boolean}} */
     {name, label, checked}) => h('div.field.check', [
@@ -214,8 +119,8 @@ const AdminForm = (config) => {
    * @returns {*} The group.
    */
   const accessOf = ({draft, errors}) => {
-    const refusal = refusalOf(errors, 'access');
-    const hint = hintOf('access');
+    const refusal = fields.refusalOf(errors, 'access');
+    const hint = fields.hintOf('access');
 
     return h('fieldset', {attrs: refusal === null
       ? {}
@@ -228,39 +133,11 @@ const AdminForm = (config) => {
         checked: draft.allowFacebook === 'on'}),
       refusal === null
         ? null
-        : h('em.error', {attrs: {id: 'access-error', role: 'alert'}}, sentenceOf(refusal)),
+        : h('em.error', {attrs: {id: 'access-error', role: 'alert'}}, fields.sentenceOf(refusal)),
     ]);
   };
 
-  const summaryLineOf = (/** @type {Refusal} */ error) => h('li', h('a',
-    {attrs: {href: `#${error.field}`}},
-    `${labelOf(error.field)}: ${sentenceOf(error)}`));
-
-  /**
-   * Builds the summary of everything the rules refused, each line a link.
-   *
-   * @param {Refusal[]} errors Every refusal.
-   * @returns {*} The summary, or nothing when the draft was fine.
-   */
-  const summaryOf = (errors) => (errors.length === 0 ? null : h('div.summary', {
-    attrs: {id: 'resumen', role: 'alert', tabindex: '-1'},
-  }, [
-    h('h2', text('summaryHeading')),
-    h('ul', errors.map(summaryLineOf)),
-  ]));
-
   const zoneOf = (/** @type {string} */ zone) => h('option', {attrs: {value: zone}});
-
-  /**
-   * Binds the draft and the errors to a table of fields, leaving a function of
-   * the table: both are the same for every row.
-   *
-   * @param {Record<string, string>} draft What is typed.
-   * @param {Refusal[]} errors The refusals.
-   * @returns {(rows: FieldRow[]) => *[]} The builder of the blocks.
-   */
-  const rowsWith = (draft, errors) => (rows) => rows.map((row) => fieldOf({...row,
-    value: draft[row.name] ?? '', errors}));
 
   /**
    * Builds the section of the form, with what is typed.
@@ -271,17 +148,15 @@ const AdminForm = (config) => {
   const body = ({draft, errors, refused, action = CREATE_ACTION, heading = text('newHeading'),
     submit = text('submit'), withFirstSlot = true}) => h('section', [
     h('h2', heading),
-    summaryOf(errors),
-    refused && errors.length === 0
-      ? h('p.state', {attrs: {'data-open': 'false', role: 'alert'}}, text('refused'))
-      : null,
+    fields.summaryOf(errors),
+    fields.refusedNoteOf(refused, errors),
     h('p.note', text('requiredNote')),
     h('form', {attrs: {method: 'post', action}}, [
-      ...rowsWith(draft, errors)(FIELDS),
+      ...fields.rowsWith(draft, errors)(FIELDS),
       h('datalist', {attrs: {id: 'zones'}}, zones.map(zoneOf)),
       accessOf({draft, errors}),
       ...(withFirstSlot ? [h('h3', text('slotHeading')),
-        ...rowsWith(draft, errors)(SLOT_FIELDS)] : []),
+        ...fields.rowsWith(draft, errors)(SLOT_FIELDS)] : []),
       h('p', h('button', {attrs: {type: 'submit'}}, submit)),
     ]),
   ]);

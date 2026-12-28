@@ -9,18 +9,20 @@
  *   node src/cli.js create-admin --email <email> --first-name <name>
  *     [--last-name <surname>] [--password <password>]
  *   node src/cli.js import:collection [--user <ludoya-user>] [--out <file.json>] [--store]
+ *   node src/cli.js import:images [--limit <n>] [--dir <IMAGES_DIR>]
  */
 
 import {randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
-import {existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
+  unlinkSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join} from 'node:path';
 
 import {Health} from './app/health.js';
+import {CreateAdminCommand} from './bootstrap/create-admin.js';
 import {ImportCollectionCommand} from './bootstrap/import-collection.js';
+import {ImportImagesCommand} from './bootstrap/import-images.js';
 import {CollectionEntry} from './domain/collection-entry.js';
 import {Dependencies} from './domain/dependencies.js';
-import {Utilities} from './domain/utilities.js';
-import {Passwords} from './infra/auth/passwords.js';
 import {Prune} from './infra/files/prune.js';
 import {LudoyaCollection} from './infra/ludoya/collection.js';
 import {Database} from './infra/sqlite/database.js';
@@ -28,7 +30,8 @@ import {Games} from './infra/sqlite/games.js';
 import {Migrations} from './infra/sqlite/migrations.js';
 import {JsDate} from './infra/time/js-date.js';
 
-const {DATABASE_PATH = '/data/ludoteca.db', APP_VERSION = 'dev'} = process.env;
+const {DATABASE_PATH = '/data/ludoteca.db', APP_VERSION = 'dev',
+  IMAGES_DIR = '/data/images'} = process.env;
 
 /** Exit code of a command that did its job. */
 const EXIT_OK = 0;
@@ -41,6 +44,9 @@ const ARGV_OFFSET = 2;
 
 /** Collection of the association in Ludoya, when no other one is named. */
 const DEFAULT_LUDOYA_USER = 'menteludic';
+
+/** Most images one run fetches, unless the caller says otherwise. */
+const DEFAULT_IMAGE_LIMIT = 1000;
 
 /** The checks every factory asks about its dependencies, built once here. */
 const dependencies = Dependencies();
@@ -161,65 +167,21 @@ const backup = (args) => {
 };
 
 /**
- * Prints the outcome of a failed command and returns its exit code.
- *
- * @param {string} error Stable reason, never a sentence.
- * @returns {number} Exit code 2.
- */
-const refuse = (error) => {
-  log({command: 'create-admin', error});
-  return EXIT_USAGE;
-};
-
-/**
  * Creates the first administrator account.
- *
- * The password never travels on the command line by default: it is read from
- * stdin, so it does not stay in the shell history or in the process list.
  *
  * @param {string[]} args Remaining `create-admin` arguments.
  * @returns {number} Exit code.
  */
-const createAdmin = (args) => {
-  const email = option(args, '--email')?.trim().toLowerCase() ?? null;
-  const firstName = option(args, '--first-name')?.trim() ?? null;
-  const lastName = option(args, '--last-name')?.trim() ?? null;
-  const inline = option(args, '--password');
-
-  if (email === null || email === '') return refuse('missing --email');
-  if (!email.includes('@')) return refuse('invalid --email');
-  if (firstName === null || firstName === '') return refuse('missing --first-name');
-
-  const password = (inline ?? readFileSync(0, 'utf8')).trim();
-  const passwords = Passwords({
-    crypto: {scryptSync, randomBytes, timingSafeEqual},
-    utilities: Utilities(),
-  });
-  const refused = passwords.validateLength(password);
-  if (refused !== null) return refuse(refused);
-
-  const database = Database({path: DATABASE_PATH});
-
-  if (database.prepare('SELECT 1 AS ok FROM users WHERE email = ?').get(email) !== undefined) {
-    database.close();
-    return refuse('email already taken');
-  }
-
-  const id = randomUUID();
-  const hash = passwords.hash(password);
-  const now = clock();
-
-  database.prepare(`
-    INSERT INTO users (id, email, password_hash, first_name, last_name, created_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(id, email, hash, firstName, lastName ?? null, now);
-  database.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').run(id, 'app_admin');
-  database.close();
-
-  log({command: 'create-admin', email, roles: ['app_admin']});
-
-  return EXIT_OK;
-};
+const createAdmin = (args) => CreateAdminCommand({
+  dependencies,
+  crypto: {scryptSync, randomBytes, timingSafeEqual},
+  openDatabase: () => Database({path: DATABASE_PATH}),
+  option,
+  readStdin: () => readFileSync(0, 'utf8'),
+  newId: () => randomUUID(),
+  clock,
+  log,
+}).run(args);
 
 /**
  * Asks for a JSON document, refusing an answer that is not one.
@@ -280,9 +242,36 @@ const importCollection = async (args) => {
  */
 const sourceOf = (user) => LudoyaCollection({dependencies, fetchJson, user});
 
+/**
+ * Downloads the images of the catalogue that are waiting (RF-212, ADR-023).
+ *
+ * @param {string[]} args Remaining `import:images` arguments.
+ * @returns {Promise<number>} Exit code.
+ */
+const importImages = (args) => ImportImagesCommand({
+  dependencies,
+  openDatabase: () => {
+    const database = Database({path: DATABASE_PATH});
+
+    Migrations({database, clock}).apply();
+
+    return database;
+  },
+  fs: {mkdirSync, writeFileSync, renameSync, existsSync},
+  join,
+  fetch,
+  newId: () => randomUUID(),
+  option,
+  log,
+  dir: IMAGES_DIR,
+  limit: DEFAULT_IMAGE_LIMIT,
+  userAgent: USER_AGENT,
+}).run(args);
+
 /** @type {Record<string, (args: string[]) => number | Promise<number>>} */
 const COMMANDS = {
   'import:collection': (args) => importCollection(args),
+  'import:images': (args) => importImages(args),
   health: () => health(),
   migrate: () => migrate(),
   backup: (args) => backup(args),
