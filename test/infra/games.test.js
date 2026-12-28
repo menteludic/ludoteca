@@ -311,3 +311,72 @@ test('the names a copy would clash with are the ones that start the same', () =>
   assert.deepEqual(admin.namesLike('Catan').sort(), ['Catan', 'Catan (2)']);
   close();
 });
+
+test('a game the source serves no image for is not left waiting', () => {
+  const {games, close} = fixture();
+
+  games.upsertMany([entryOf({externalId: 'ext-sin', imageUrl: null})], NOW);
+
+  assert.equal(games.findByExternalId('ext-sin')?.imageStatus, 'none');
+  assert.deepEqual(games.pendingImages(), []);
+  close();
+});
+
+test('the images waiting to be downloaded are the ones that have an address', () => {
+  const {games, close} = fixture();
+
+  games.upsertMany([
+    entryOf({}),
+    entryOf({externalId: 'ext-sin', slug: 'sin', name: 'Sin imagen', imageUrl: null}),
+  ], NOW);
+
+  const waiting = games.pendingImages();
+
+  assert.deepEqual(waiting.map((one) => one.externalId), ['ext-1']);
+  assert.equal(waiting[0]?.imageUrl, 'https://images.example/catan.jpg');
+  assert.equal(waiting[0]?.imageStatus, 'pending');
+  close();
+});
+
+test('an image that was stored is recorded, and one that failed is offered again', () => {
+  const {games, close} = fixture();
+
+  games.upsertMany([entryOf({})], NOW);
+  const id = games.findByExternalId('ext-1')?.id ?? '';
+
+  games.setImage(id, {path: 'ext-1.jpg', status: 'ok'});
+
+  assert.equal(games.findByExternalId('ext-1')?.imagePath, 'ext-1.jpg');
+  assert.equal(games.findByExternalId('ext-1')?.imageStatus, 'ok');
+  assert.deepEqual(games.pendingImages(), []);
+
+  games.setImage(id, {path: null, status: 'error'});
+
+  assert.deepEqual(games.pendingImages().map((one) => one.id), [id]);
+  close();
+});
+
+test('importing the same address again does not throw the file away', () => {
+  const {games, close} = fixture();
+
+  games.upsertMany([entryOf({})], NOW);
+  games.setImage(games.findByExternalId('ext-1')?.id ?? '', {path: 'ext-1.jpg', status: 'ok'});
+  games.upsertMany([entryOf({name: 'Catán, edición nueva'})], NOW);
+
+  assert.equal(games.findByExternalId('ext-1')?.imagePath, 'ext-1.jpg');
+  assert.equal(games.findByExternalId('ext-1')?.imageStatus, 'ok');
+  close();
+});
+
+test('a game whose address changed in the source goes back to waiting', () => {
+  const {games, close} = fixture();
+
+  games.upsertMany([entryOf({})], NOW);
+  games.setImage(games.findByExternalId('ext-1')?.id ?? '', {path: 'ext-1.jpg', status: 'ok'});
+  games.upsertMany([entryOf({imageUrl: 'https://images.example/catan-2.jpg'})], NOW);
+
+  assert.equal(games.findByExternalId('ext-1')?.imageStatus, 'pending');
+  assert.equal(games.findByExternalId('ext-1')?.imagePath, null);
+  assert.equal(games.pendingImages().length, 1);
+  close();
+});

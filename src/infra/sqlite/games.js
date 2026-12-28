@@ -20,18 +20,28 @@ const SELECT_SEARCH = `${GameRow().columns}
   WHERE retired = 0 AND (? = '' OR search_name LIKE ?)
   ORDER BY search_name
   LIMIT ?`;
+const SELECT_PENDING_IMAGES = `${GameRow().columns}
+  WHERE image_status IN ('pending', 'error') AND image_url IS NOT NULL
+  ORDER BY name
+  LIMIT ?`;
+const UPDATE_IMAGE = 'UPDATE games SET image_path = ?, image_status = ? WHERE id = ?';
 const INSERT_GAME = `
   INSERT INTO games (id, external_id, slug, name, search_name, year, min_players,
     max_players, min_minutes, max_minutes, image_url, image_status, is_expansion,
     base_external_id, retired, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, 0, ?)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
 `;
 const UPDATE_GAME = `
   UPDATE games SET slug = ?, name = ?, search_name = ?, year = ?, min_players = ?,
-    max_players = ?, min_minutes = ?, max_minutes = ?, image_url = ?, is_expansion = ?,
-    base_external_id = ?
+    max_players = ?, min_minutes = ?, max_minutes = ?, image_url = ?, image_status = ?,
+    image_path = ?, is_expansion = ?, base_external_id = ?
   WHERE external_id = ?
 `;
+
+/** State of an image that is waiting for its download. */
+const PENDING = 'pending';
+/** State of a game whose source serves no image. */
+const NONE = 'none';
 
 /** Everything a page of results carries when the caller does not say. */
 const DEFAULT_LIMIT = 200;
@@ -69,6 +79,32 @@ const Games = (config) => {
   const {normalize} = GameSearch();
 
   /**
+   * Reads the state an image starts in: waiting when there is an address to
+   * fetch, and out of the queue when the source served none — a game that will
+   * never have an image is not «waiting».
+   *
+   * @param {string | null | undefined} imageUrl Address the source served.
+   * @returns {string} The state.
+   */
+  const initialImageState = (imageUrl) => (imageUrl === null || imageUrl === undefined
+    ? NONE
+    : PENDING);
+
+  /**
+   * Reads what happens to the image of a game that is imported again: the same
+   * address keeps the file it already has, and a different one throws it away
+   * and goes back to waiting, because the file that is stored is the old
+   * picture.
+   *
+   * @param {Game} known Row as it is.
+   * @param {string | null} imageUrl Address the source serves now.
+   * @returns {{status: string, path: string | null}} What to record.
+   */
+  const imageAfter = (known, imageUrl) => (known.imageUrl === imageUrl
+    ? {status: known.imageStatus ?? NONE, path: known.imagePath}
+    : {status: initialImageState(imageUrl), path: null});
+
+  /**
    * Reads one game by the identifier it has in its source.
    *
    * @param {string} externalId Identifier in the source.
@@ -97,16 +133,19 @@ const Games = (config) => {
         newId(), entry.externalId, entry.slug ?? null, entry.name, searchName,
         entry.yearPublished ?? null, entry.minPlayers ?? null, entry.maxPlayers ?? null,
         entry.minMinutes ?? null, entry.maxMinutes ?? null, entry.imageUrl ?? null,
-        entry.isExpansion === true ? 1 : 0, entry.baseExternalId ?? null, now,
+        initialImageState(entry.imageUrl), entry.isExpansion === true ? 1 : 0,
+        entry.baseExternalId ?? null, now,
       );
 
       return 'inserted';
     }
 
+    const image = imageAfter(known, entry.imageUrl ?? null);
+
     database.prepare(UPDATE_GAME).run(
       entry.slug ?? null, entry.name, searchName, entry.yearPublished ?? null,
       entry.minPlayers ?? null, entry.maxPlayers ?? null, entry.minMinutes ?? null,
-      entry.maxMinutes ?? null, entry.imageUrl ?? null,
+      entry.maxMinutes ?? null, entry.imageUrl ?? null, image.status, image.path,
       entry.isExpansion === true ? 1 : 0, entry.baseExternalId ?? null,
       entry.externalId,
     );
@@ -156,7 +195,34 @@ const Games = (config) => {
     return /** @type {object[]} */ (rows).map(toGame);
   };
 
-  return Object.freeze({upsertMany, findByExternalId, search});
+  /**
+   * Reads the games whose image is still waiting for its download.
+   *
+   * A download that failed is offered again: the import is manual and can be run
+   * as many times as somebody wants, and a source that was down for an hour does
+   * not have to be remembered by hand.
+   *
+   * @param {number} [limit] How many at most.
+   * @returns {Game[]} The games, ordered by name.
+   */
+  const pendingImages = (limit = DEFAULT_LIMIT) => {
+    const rows = database.prepare(SELECT_PENDING_IMAGES).all(limit);
+
+    return /** @type {object[]} */ (rows).map(toGame);
+  };
+
+  /**
+   * Records where the image of a game was stored and how the download went.
+   *
+   * @param {string} id Row identifier.
+   * @param {{path: string | null, status: string}} image Where it is and how it went.
+   * @returns {void}
+   */
+  const setImage = (id, image) => {
+    database.prepare(UPDATE_IMAGE).run(image.path, image.status, id);
+  };
+
+  return Object.freeze({upsertMany, findByExternalId, search, pendingImages, setImage});
 };
 
 /**
@@ -165,6 +231,8 @@ const Games = (config) => {
  *   now: string) => {inserted: number, updated: number}} upsertMany
  * @property {(externalId: string) => Game | null} findByExternalId
  * @property {(term: string, limit?: number) => Game[]} search
+ * @property {(limit?: number) => Game[]} pendingImages
+ * @property {(id: string, image: {path: string | null, status: string}) => void} setImage
  */
 
 export {Games};
