@@ -67,7 +67,7 @@ const ImportImagesCommand = (config) => {
    * @param {string[]} args Arguments of the command.
    * @returns {number | null} The number, or `null` when what was written is not one.
    */
-  const limitOf = (args) => {
+  const _limitOf = (args) => {
     const asked = Number(option(args, '--limit') ?? limit);
 
     return Number.isInteger(asked) && asked > 0 ? asked : null;
@@ -80,7 +80,7 @@ const ImportImagesCommand = (config) => {
    * @returns {Promise<number>} Exit code.
    */
   const run = async (args) => {
-    const asked = limitOf(args);
+    const asked = _limitOf(args);
 
     if (asked === null) {
       log({command: 'import:images', error: 'invalid --limit'});

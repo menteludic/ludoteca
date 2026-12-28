@@ -55,7 +55,7 @@ const EventPage = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => texts[key] ?? '';
+  const _text = (key) => texts[key] ?? '';
 
   /**
    * Fills the holes of a sentence of the catalogue.
@@ -64,7 +64,7 @@ const EventPage = (config) => {
    * @param {Record<string, string>} values What goes in each hole.
    * @returns {string} The sentence, ready to be written as text.
    */
-  const filled = (sentence, values) => Object.entries(values)
+  const _filled = (sentence, values) => Object.entries(values)
     .reduce((written, [key, value]) => written.replace(`{${key}}`, value), sentence);
 
   /**
@@ -73,8 +73,8 @@ const EventPage = (config) => {
    * @param {string} state `open` or `closed`.
    * @returns {*} The badge, as a node.
    */
-  const badgeOf = (state) => h('p.state', {attrs: {'data-open': String(state === 'open')}},
-    state === 'open' ? text('open') : text('closed'));
+  const _badgeOf = (state) => h('p.state', {attrs: {'data-open': String(state === 'open')}},
+    state === 'open' ? _text('open') : _text('closed'));
 
   /**
    * Paints the next slot, or the sentence that there is none.
@@ -82,11 +82,11 @@ const EventPage = (config) => {
    * @param {{startsText: string, endsText: string} | null} slot Next slot.
    * @returns {*} The block, as a node.
    */
-  const slotOf = (slot) => (slot === null
-    ? h('p', text('noSlot'))
+  const _slotOf = (slot) => (slot === null
+    ? h('p', _text('noSlot'))
     : h('div.slot', [
-      h('h2', text('nextSlot')),
-      h('p', filled(text('when'), {from: slot.startsText, to: slot.endsText})),
+      h('h2', _text('nextSlot')),
+      h('p', _filled(_text('when'), {from: slot.startsText, to: slot.endsText})),
     ]));
 
   /**
@@ -96,7 +96,7 @@ const EventPage = (config) => {
    * @param {string} text What it says.
    * @returns {*} The section, or nothing when there is no text.
    */
-  const sectionOf = (title, text) => (text === ''
+  const _sectionOf = (title, text) => (text === ''
     ? null
     : h('section', [h('h2', title), h('p', text)]));
 
@@ -110,13 +110,13 @@ const EventPage = (config) => {
     h('a.skip', {attrs: {href: '#contenido'}}, messages.web.common.skipToContent ?? ''),
     h('main', {attrs: {id: 'contenido'}}, [
       h('h1', view.name),
-      badgeOf(view.state),
+      _badgeOf(view.state),
       h('p.lead', view.description),
-      slotOf(view.nextSlot),
-      view.state === 'open' ? null : h('p', text('closedNote')),
-      sectionOf(text('instructions'), view.instructions),
-      sectionOf(text('privacy'), view.privacyPolicy),
-      h('footer', filled(text('when'), {
+      _slotOf(view.nextSlot),
+      view.state === 'open' ? null : h('p', _text('closedNote')),
+      _sectionOf(_text('instructions'), view.instructions),
+      _sectionOf(_text('privacy'), view.privacyPolicy),
+      h('footer', _filled(_text('when'), {
         from: view.startsAtText,
         to: view.endsAtText,
       })),
@@ -129,7 +129,7 @@ const EventPage = (config) => {
    * @param {PublicView} view What the public view answered.
    * @returns {string} The title.
    */
-  const title = (view) => filled(text('title'), {name: view.name});
+  const title = (view) => _filled(_text('title'), {name: view.name});
 
   return Object.freeze({title, body});
 };

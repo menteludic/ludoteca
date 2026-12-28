@@ -43,7 +43,7 @@ const App = ({health, clock, requestId, log, problem, messages, notFound, templa
    * @param {string} detail Sentence for the person.
    * @returns {Response} Response typed as `application/problem+json`.
    */
-  const asProblem = (c, code, detail) => {
+  const _asProblem = (c, code, detail) => {
     const body = problem.build(code, detail);
 
     return c.body(
@@ -60,7 +60,7 @@ const App = ({health, clock, requestId, log, problem, messages, notFound, templa
    * @param {() => Promise<void>} next The next handler.
    * @returns {Promise<void>} Nothing to answer.
    */
-  const handleTrace = async (c, next) => {
+  const _handleTrace = async (c, next) => {
     const id = requestId();
     const started = clock.nowMs();
 
@@ -84,7 +84,7 @@ const App = ({health, clock, requestId, log, problem, messages, notFound, templa
    * @param {import('hono').Context} c Hono context.
    * @returns {Promise<Response>} The health body.
    */
-  const handleHealth = async (c) => {
+  const _handleHealth = async (c) => {
     const body = await health();
 
     return c.json(body, body.status === 'ok' ? HTTP_OK : HTTP_UNAVAILABLE);
@@ -96,7 +96,7 @@ const App = ({health, clock, requestId, log, problem, messages, notFound, templa
    * @param {import('hono').Context} c Hono context.
    * @returns {Response} The problem body.
    */
-  const handleNotFound = (c) => {
+  const _handleNotFound = (c) => {
     const wantsPage = (c.req.header('accept') ?? '').includes('text/html');
 
     if (wantsPage && notFound !== undefined && template !== undefined) {
@@ -106,7 +106,7 @@ const App = ({health, clock, requestId, log, problem, messages, notFound, templa
       }), /** @type {any} */ (HTTP_NOT_FOUND));
     }
 
-    return asProblem(c, 'NOT_FOUND', messages.problems.details.NOT_FOUND ?? 'Not found');
+    return _asProblem(c, 'NOT_FOUND', messages.problems.details.NOT_FOUND ?? 'Not found');
   };
 
   /**
@@ -116,16 +116,16 @@ const App = ({health, clock, requestId, log, problem, messages, notFound, templa
    * @param {import('hono').Context} c Hono context.
    * @returns {Response} The problem body.
    */
-  const handleError = (err, c) => {
+  const _handleError = (err, c) => {
     log({level: 'error', error: err.message, path: c.req.path});
 
-    return asProblem(c, 'INTERNAL', messages.problems.details.INTERNAL ?? 'Internal error');
+    return _asProblem(c, 'INTERNAL', messages.problems.details.INTERNAL ?? 'Internal error');
   };
 
-  handler.use('*', handleTrace);
-  handler.get('/health', handleHealth);
-  handler.notFound(handleNotFound);
-  handler.onError(handleError);
+  handler.use('*', _handleTrace);
+  handler.get('/health', _handleHealth);
+  handler.notFound(_handleNotFound);
+  handler.onError(_handleError);
 
   return Object.freeze({handler});
 };

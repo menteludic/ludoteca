@@ -81,7 +81,7 @@ const FormFields = (config) => {
    * @param {Record<string, *>} values What goes in each hole.
    * @returns {string} The sentence, ready to be written as text.
    */
-  const filled = (sentence, values) => Object.entries(values)
+  const _filled = (sentence, values) => Object.entries(values)
     .reduce((written, [key, value]) => written.replace(`{${key}}`, String(value)), sentence);
 
   /**
@@ -90,7 +90,7 @@ const FormFields = (config) => {
    * @param {Refusal} error One refusal.
    * @returns {string} The sentence.
    */
-  const sentenceOf = (error) => filled(reasons[error.code] ?? '', error.params ?? {});
+  const sentenceOf = (error) => _filled(reasons[error.code] ?? '', error.params ?? {});
 
   /**
    * Finds the refusal of a field, when the rules refused it.
@@ -110,7 +110,7 @@ const FormFields = (config) => {
    * @param {string} name Field.
    * @returns {string | null} The ids, or `null` when there is nothing to hear.
    */
-  const describedByOf = (errors, name) => {
+  const _describedByOf = (errors, name) => {
     const ids = [];
 
     if (hintOf(name) !== '') ids.push(`${name}-hint`);
@@ -125,7 +125,7 @@ const FormFields = (config) => {
    * @param {boolean} isRequired Whether the rules require it.
    * @returns {*} The mark.
    */
-  const markOf = (isRequired) => (isRequired
+  const _markOf = (isRequired) => (isRequired
     ? h('span.mark', {attrs: {'aria-hidden': 'true'}}, ' *')
     : h('span.opt', ` (${text('optional')})`));
 
@@ -138,7 +138,7 @@ const FormFields = (config) => {
   const fieldOf = ({name, label, kind = 'text', value, errors, isRequired = true, rules = {}}) => {
     const hint = hintOf(name);
     const refusal = refusalOf(errors, name);
-    const described = describedByOf(errors, name);
+    const described = _describedByOf(errors, name);
     const base = {
       id: name,
       name,
@@ -152,7 +152,7 @@ const FormFields = (config) => {
       : h('input', {attrs: {...base, type: kind, value, ...rules}});
 
     return h('div.field', [
-      h('label', {attrs: {for: name}}, [label, markOf(isRequired)]),
+      h('label', {attrs: {for: name}}, [label, _markOf(isRequired)]),
       input,
       hint === '' ? null : h('p.hint', {attrs: {id: `${name}-hint`}}, hint),
       refusal === null
@@ -161,7 +161,7 @@ const FormFields = (config) => {
     ]);
   };
 
-  const summaryLineOf = (/** @type {Refusal} */ error) => h('li', h('a',
+  const _summaryLineOf = (/** @type {Refusal} */ error) => h('li', h('a',
     {attrs: {href: `#${error.field}`}},
     `${labelOf(error.field)}: ${sentenceOf(error)}`));
 
@@ -175,7 +175,7 @@ const FormFields = (config) => {
     attrs: {id: 'resumen', role: 'alert', tabindex: '-1'},
   }, [
     h('h2', text('summaryHeading')),
-    h('ul', errors.map(summaryLineOf)),
+    h('ul', errors.map(_summaryLineOf)),
   ]));
 
   /**

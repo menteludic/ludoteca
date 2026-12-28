@@ -32,7 +32,7 @@ const LoginPage = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => texts[key] ?? '';
+  const _text = (key) => texts[key] ?? '';
 
   /**
    * Builds one labelled field.
@@ -40,7 +40,7 @@ const LoginPage = (config) => {
    * @param {{name: string, label: string, type: string, value?: string}} field Field.
    * @returns {*} The label and its input.
    */
-  const fieldOf = ({name, label, type, value}) => h('div.field', [
+  const _fieldOf = ({name, label, type, value}) => h('div.field', [
     h('label', {attrs: {for: name}}, [label,
       h('span.mark', {attrs: {'aria-hidden': 'true'}}, ' *')]),
     h('input', {attrs: {id: name, name, type, value: value ?? '', required: 'required',
@@ -52,7 +52,7 @@ const LoginPage = (config) => {
    *
    * @returns {string} The title.
    */
-  const title = () => text('title');
+  const title = () => _text('title');
 
   /**
    * Builds the body of the page.
@@ -62,15 +62,15 @@ const LoginPage = (config) => {
    */
   const body = (view) => [
     h('main', {attrs: {id: 'contenido'}}, [
-      h('h1', text('heading')),
-      h('p.lead', text('lead')),
+      h('h1', _text('heading')),
+      h('p.lead', _text('lead')),
       view.failed ? h('div.summary', {attrs: {id: 'resumen', role: 'alert', tabindex: '-1'}},
-        h('p', text('failed'))) : null,
-      h('p.note', text('requiredNote')),
+        h('p', _text('failed'))) : null,
+      h('p.note', _text('requiredNote')),
       h('form', {attrs: {method: 'post', action: '/login'}}, [
-        fieldOf({name: 'email', label: text('email'), type: 'email', value: view.email}),
-        fieldOf({name: 'password', label: text('password'), type: 'password'}),
-        h('p', h('button', {attrs: {type: 'submit'}}, text('submit'))),
+        _fieldOf({name: 'email', label: _text('email'), type: 'email', value: view.email}),
+        _fieldOf({name: 'password', label: _text('password'), type: 'password'}),
+        h('p', h('button', {attrs: {type: 'submit'}}, _text('submit'))),
       ]),
     ]),
   ];

@@ -48,7 +48,7 @@ const CatalogueCopy = () => {
    * @param {string} name Name as it is shown.
    * @returns {RegExpExecArray | null} The copy, or `null`.
    */
-  const copyOf = (name) => COPY.exec(name);
+  const _copyOf = (name) => COPY.exec(name);
 
   /**
    * Tells whether a copy belongs to the game being copied.
@@ -57,7 +57,7 @@ const CatalogueCopy = () => {
    * @param {RegExpExecArray | null} found Copy read out of a name.
    * @returns {boolean} True when the copy is of that game.
    */
-  const isCopyOf = (base, found) => found !== null && found[1] === base;
+  const _isCopyOf = (base, found) => found !== null && found[1] === base;
 
   /**
    * Reads the number a copy carries.
@@ -66,7 +66,7 @@ const CatalogueCopy = () => {
    *   filter has already checked.
    * @returns {number} The number.
    */
-  const numberOf = (found) => Number(/** @type {RegExpExecArray} */ (found)[2]);
+  const _numberOf = (found) => Number(/** @type {RegExpExecArray} */ (found)[2]);
 
   /**
    * Reads the numbers the copies of a game have already taken.
@@ -75,18 +75,18 @@ const CatalogueCopy = () => {
    * @param {string[]} taken Names that are already in the catalogue.
    * @returns {number[]} The numbers taken.
    */
-  const numbersTaken = (base, taken) => {
+  const _numbersTaken = (base, taken) => {
     /**
      * Tells whether a copy read out of a name is of the game being copied.
      *
      * @param {RegExpExecArray | null} found Copy read out of a name.
      * @returns {boolean} True when the copy is of that game.
      */
-    const isOfThatGame = (found) => isCopyOf(base, found);
+    const _isOfThatGame = (found) => _isCopyOf(base, found);
 
     // `R.filter` fights the types of a list that carries `null`; the three
     // named steps read the same and compile.
-    return R.map(copyOf, taken).filter(isOfThatGame).map(numberOf);
+    return R.map(_copyOf, taken).filter(_isOfThatGame).map(_numberOf);
   };
 
   /**
@@ -102,7 +102,7 @@ const CatalogueCopy = () => {
    */
   const nextCopyName = (name, taken) => {
     const base = baseOf(name);
-    const numbers = numbersTaken(base, taken);
+    const numbers = _numbersTaken(base, taken);
 
     return `${base} (${Math.max(FIRST_COPY - 1, ...numbers) + 1})`;
   };

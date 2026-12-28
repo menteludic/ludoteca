@@ -52,7 +52,7 @@ const Events = (config) => {
    * @param {object} draft Fields of the event.
    * @returns {Outcome | null} The refusal, or `null` when the draft passes.
    */
-  const refusedDraft = (draft) => {
+  const _refusedDraft = (draft) => {
     const found = rules.refusals(draft);
     const first = found[0];
 
@@ -69,7 +69,7 @@ const Events = (config) => {
    * @returns {Outcome} The identifier or the refusal.
    */
   const create = (draft, createdBy = null) => {
-    const refusal = refusedDraft(draft);
+    const refusal = _refusedDraft(draft);
 
     if (refusal !== null) return refusal;
 
@@ -84,7 +84,7 @@ const Events = (config) => {
    * @returns {Outcome} True, or the reason.
    */
   const update = (id, draft) => {
-    const refusal = refusedDraft(draft);
+    const refusal = _refusedDraft(draft);
 
     if (refusal !== null) return refusal;
 

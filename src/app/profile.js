@@ -62,14 +62,14 @@ const Profile = (config) => {
    *
    * @type {(value: *) => Outcome}
    */
-  const ok = (value) => result.ok(value);
+  const _ok = (value) => result.ok(value);
 
   /**
    * Builds a failed outcome with a stable code.
    *
    * @type {(code: string, params?: object) => Outcome}
    */
-  const fail = (code, params) => result.fail(code, params);
+  const _fail = (code, params) => result.fail(code, params);
 
   /**
    * Tells whether the identifier as typed has a valid letter.
@@ -77,7 +77,7 @@ const Profile = (config) => {
    * @param {ProfileInput} input The form.
    * @returns {boolean} True when it is not an identifier.
    */
-  const isNotIdentifier = (input) => !dni.isValid(input.dni);
+  const _isNotIdentifier = (input) => !dni.isValid(input.dni);
 
   /**
    * Encrypts the identifier and keeps its mask beside it.
@@ -85,7 +85,7 @@ const Profile = (config) => {
    * @param {ProfileInput} input Account, identifier as typed and the instant.
    * @returns {{masked: string, updated: boolean}} What was written.
    */
-  const saveIdentifier = (input) => {
+  const _saveIdentifier = (input) => {
     const identifier = /** @type {string} */ (dni.normalise(input.dni));
     const masked = dni.mask(identifier);
 
@@ -106,7 +106,7 @@ const Profile = (config) => {
    * @param {{masked: string, updated: boolean}} saved What the write produced.
    * @returns {boolean} True when there was an account to update.
    */
-  const wasSaved = (saved) => saved.updated;
+  const _wasSaved = (saved) => saved.updated;
 
   /**
    * Answers the mask of a write that found its account.
@@ -114,14 +114,14 @@ const Profile = (config) => {
    * @param {{masked: string, updated: boolean}} saved What the write produced.
    * @returns {Outcome} The mask.
    */
-  const answerMask = (saved) => ok({masked: saved.masked});
+  const _answerMask = (saved) => _ok({masked: saved.masked});
 
   /**
    * Answers the refusal of a write with no account behind it.
    *
    * @returns {Outcome} The refusal.
    */
-  const accountNotFound = () => fail('NOT_FOUND');
+  const _accountNotFound = () => _fail('NOT_FOUND');
 
   /**
    * Saves the identifier of an account.
@@ -129,10 +129,10 @@ const Profile = (config) => {
    * @param {ProfileInput} input Account and identifier as typed.
    * @returns {Outcome} The mask, or the refusal.
    */
-  const storeIdentifier = (input) => {
-    const saved = saveIdentifier(input);
+  const _storeIdentifier = (input) => {
+    const saved = _saveIdentifier(input);
 
-    return wasSaved(saved) ? answerMask(saved) : accountNotFound();
+    return _wasSaved(saved) ? _answerMask(saved) : _accountNotFound();
   };
 
   /**
@@ -141,8 +141,8 @@ const Profile = (config) => {
    * @type {(input: ProfileInput) => Outcome}
    */
   const updateProfile = R.cond([
-    [isNotIdentifier, R.always(fail('VALIDATION', {field: 'dni'}))],
-    [R.T, storeIdentifier],
+    [_isNotIdentifier, R.always(_fail('VALIDATION', {field: 'dni'}))],
+    [R.T, _storeIdentifier],
   ]);
 
   /**
@@ -151,7 +151,7 @@ const Profile = (config) => {
    * @param {ProfileInput} input Whose profile, and who is asking.
    * @returns {boolean} True when it is their own.
    */
-  const isOwner = (input) => input.viewerId === input.userId;
+  const _isOwner = (input) => input.viewerId === input.userId;
 
   /**
    * Tells whether the person asking is an application administrator.
@@ -159,7 +159,7 @@ const Profile = (config) => {
    * @param {ProfileInput} input Whose profile, and who is asking.
    * @returns {boolean} True when they hold the role.
    */
-  const isAppAdmin = (input) => input.viewerId !== null
+  const _isAppAdmin = (input) => input.viewerId !== null
     && input.viewerId !== undefined
     && users.rolesOf(input.viewerId).includes(APP_ADMIN);
 
@@ -169,7 +169,7 @@ const Profile = (config) => {
    * @param {ProfileInput} input Whose profile, and who is asking.
    * @returns {boolean} True when they may.
    */
-  const mayReadWhole = R.either(isOwner, isAppAdmin);
+  const _mayReadWhole = R.either(_isOwner, _isAppAdmin);
 
   /**
    * Tells whether the identifier of the account has to stay masked.
@@ -178,7 +178,7 @@ const Profile = (config) => {
    * @param {Account} account The account being read.
    * @returns {boolean} True when the viewer sees the mask and nothing else.
    */
-  const mustHideIdentifier = (input, account) => !mayReadWhole(input)
+  const _mustHideIdentifier = (input, account) => !_mayReadWhole(input)
     || account.dniEncrypted === null;
 
   /**
@@ -187,7 +187,7 @@ const Profile = (config) => {
    * @param {Account} account The account being read.
    * @returns {string | null} The identifier, or its mask when decryption leaves nothing.
    */
-  const wholeIdentifierOf = (account) => cipher.decrypt(account.dniEncrypted)
+  const _wholeIdentifierOf = (account) => cipher.decrypt(account.dniEncrypted)
     ?? account.dniMasked;
 
   /**
@@ -197,9 +197,9 @@ const Profile = (config) => {
    * @param {Account} account The account being read.
    * @returns {string | null} The identifier whole, its mask, or `null`.
    */
-  const identifierOf = (input, account) => (mustHideIdentifier(input, account)
+  const _identifierOf = (input, account) => (_mustHideIdentifier(input, account)
     ? account.dniMasked
-    : wholeIdentifierOf(account));
+    : _wholeIdentifierOf(account));
 
   /**
    * Builds the shape the interface reads of one account.
@@ -209,11 +209,11 @@ const Profile = (config) => {
    * @returns {{id: string, email: string, firstName: string | null,
    *   dni: string | null, adultConfirmedAt: string | null}} The profile.
    */
-  const profileOf = (input, account) => ({
+  const _profileOf = (input, account) => ({
     id: account.id,
     email: account.email,
     firstName: account.firstName,
-    dni: identifierOf(input, account),
+    dni: _identifierOf(input, account),
     adultConfirmedAt: account.adultConfirmedAt,
   });
 
@@ -225,7 +225,7 @@ const Profile = (config) => {
   const profile = (input) => {
     const account = users.findById(input.userId);
 
-    return account === null ? fail('NOT_FOUND') : ok(profileOf(input, account));
+    return account === null ? _fail('NOT_FOUND') : _ok(_profileOf(input, account));
   };
 
   return Object.freeze({updateProfile, profile});

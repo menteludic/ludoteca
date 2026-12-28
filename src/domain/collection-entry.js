@@ -57,7 +57,7 @@ const CollectionEntry = () => {
    * @param {*} value Anything.
    * @returns {string | null} The text, trimmed, or `null`.
    */
-  const textOf = (value) => (typeof value === 'string' && value.trim() !== ''
+  const _textOf = (value) => (typeof value === 'string' && value.trim() !== ''
     ? value.trim()
     : null);
 
@@ -67,7 +67,7 @@ const CollectionEntry = () => {
    * @param {*} value Anything.
    * @returns {number | null} The number, or `null`.
    */
-  const numberOf = (value) => (Number.isFinite(value) ? /** @type {number} */ (value) : null);
+  const _numberOf = (value) => (Number.isFinite(value) ? /** @type {number} */ (value) : null);
 
   /**
    * Tells whether a raw game has what makes it a game.
@@ -75,10 +75,10 @@ const CollectionEntry = () => {
    * @param {*} raw Anything that arrived.
    * @returns {boolean} True when it can become an entry.
    */
-  const isReal = (raw) => raw !== null
+  const _isReal = (raw) => raw !== null
     && typeof raw === 'object'
-    && textOf(raw.id) !== null
-    && textOf(raw.name) !== null;
+    && _textOf(raw.id) !== null
+    && _textOf(raw.name) !== null;
 
   /**
    * Reads the image to download: the smallest one served, or the public shape.
@@ -86,9 +86,9 @@ const CollectionEntry = () => {
    * @param {RawGame} raw Game as it arrived.
    * @returns {string | null} Address of the image, or `null`.
    */
-  const imageOf = (raw) => textOf(raw.image?.thumbnailUrl)
-    ?? textOf(raw.image?.url)
-    ?? textOf(raw.imageUrl);
+  const _imageOf = (raw) => _textOf(raw.image?.thumbnailUrl)
+    ?? _textOf(raw.image?.url)
+    ?? _textOf(raw.imageUrl);
 
   /**
    * Reads the game an expansion expands.
@@ -96,7 +96,7 @@ const CollectionEntry = () => {
    * @param {RawGame} raw Game as it arrived.
    * @returns {string | null} Its identifier, or `null`.
    */
-  const baseOf = (raw) => textOf(raw.expands?.[0]?.id);
+  const _baseOf = (raw) => _textOf(raw.expands?.[0]?.id);
 
   /**
    * Turns one game of the collection into one entry.
@@ -104,18 +104,18 @@ const CollectionEntry = () => {
    * @type {(raw: *) => Entry | null}
    */
   const fromLudoya = R.cond([
-    [isReal, (raw) => /** @type {Entry} */ ({
-      externalId: textOf(raw.id),
-      slug: textOf(raw.slug) ?? textOf(raw.id),
-      name: textOf(raw.name),
-      yearPublished: numberOf(raw.yearPublished),
-      minPlayers: numberOf(raw.minPlayerCount),
-      maxPlayers: numberOf(raw.maxPlayerCount),
-      minMinutes: numberOf(raw.minPlayTimeMinutes),
-      maxMinutes: numberOf(raw.maxPlayTimeMinutes),
-      imageUrl: imageOf(raw),
+    [_isReal, (raw) => /** @type {Entry} */ ({
+      externalId: _textOf(raw.id),
+      slug: _textOf(raw.slug) ?? _textOf(raw.id),
+      name: _textOf(raw.name),
+      yearPublished: _numberOf(raw.yearPublished),
+      minPlayers: _numberOf(raw.minPlayerCount),
+      maxPlayers: _numberOf(raw.maxPlayerCount),
+      minMinutes: _numberOf(raw.minPlayTimeMinutes),
+      maxMinutes: _numberOf(raw.maxPlayTimeMinutes),
+      imageUrl: _imageOf(raw),
       isExpansion: raw.isExpansion === true,
-      baseExternalId: baseOf(raw),
+      baseExternalId: _baseOf(raw),
     })],
     [R.T, () => null],
   ]);

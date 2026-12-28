@@ -31,7 +31,7 @@ const InstantText = (config) => {
    * @param {string} type Kind of part (`day`, `month`, `hour`…).
    * @returns {string} Its value, or an empty text.
    */
-  const partOf = (parts, type) => (parts.find((part) => part.type === type)?.value ?? '');
+  const _partOf = (parts, type) => (parts.find((part) => part.type === type)?.value ?? '');
 
   /**
    * Writes an instant as the day and the time, in the zone of the event.
@@ -42,11 +42,11 @@ const InstantText = (config) => {
    */
   const textOf = (iso, zone) => {
     const parts = time.formatParts(time.toMs(iso), zone);
-    const day = partOf(parts, 'day').replace(/^0/, '');
-    const month = MONTHS[Number(partOf(parts, 'month')) - 1] ?? '';
-    const hour = partOf(parts, 'hour');
+    const day = _partOf(parts, 'day').replace(/^0/, '');
+    const month = MONTHS[Number(_partOf(parts, 'month')) - 1] ?? '';
+    const hour = _partOf(parts, 'hour');
 
-    return `${day} ${month}, ${hour}:${partOf(parts, 'minute')}`;
+    return `${day} ${month}, ${hour}:${_partOf(parts, 'minute')}`;
   };
 
   return Object.freeze({textOf});

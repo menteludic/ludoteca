@@ -53,6 +53,7 @@ export {Result};
 - El objeto que recibe la fábrica es su configuración: `Database({path})`, `Problem({titles})`, `Migrations({database, clock})`.
 - La instancia se crea donde se compone (`src/bootstrap/`, `src/cli.js`) o en la prueba. Nunca una instancia suelta a mitad de un módulo.
 - El estado privado vive en el closure: quien usa `Database` no ve el driver, solo `exec`, `prepare`, `isHealthy`, `backup` y `close`.
+- **Las funciones privadas de un closure empiezan por `_`.** Lo que el objeto de retorno no entrega es interno, y el guion bajo lo dice en la declaración y en cada uso (`_readUrl`, `_refusalOf`, `_wantsDownload`). Las que se exponen conservan su nombre — una propiedad abreviada en el `return` las publica tal cual — y las constantes de datos (una tabla, un patrón) y los colaboradores que llegan en `config` no llevan guion.
 - Se puede exportar la fábrica y nada más. La excepción se justifica en el propio fichero.
 
 **Qué se inyecta y qué no.** La regla que evita que las firmas crezcan sin control:

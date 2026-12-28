@@ -67,7 +67,7 @@ const Dni = () => {
    * @param {string} text Text candidate.
    * @returns {boolean} True when only digits are in it.
    */
-  const isDigits = (text) => DIGITS.test(text);
+  const _isDigits = (text) => DIGITS.test(text);
 
   /**
    * Tells whether a value is text at all.
@@ -75,7 +75,7 @@ const Dni = () => {
    * @param {*} value Anything.
    * @returns {boolean} True when it is a string.
    */
-  const isText = R.is(String);
+  const _isText = R.is(String);
 
   /**
    * Writes an identifier the way it is stored: capitals, no spaces, no dashes.
@@ -83,7 +83,7 @@ const Dni = () => {
    * @param {string} text Text as typed.
    * @returns {string} Its clean form.
    */
-  const clean = R.pipe(R.toUpper, R.replace(SEPARATORS, ''));
+  const _clean = R.pipe(R.toUpper, R.replace(SEPARATORS, ''));
 
   /**
    * Normalises what the person typed, or says there is nothing.
@@ -93,9 +93,9 @@ const Dni = () => {
    */
   /** @type {(value: *) => string | null} */
   const normalise = R.cond([
-    [R.complement(isText), R.always(null)],
-    [R.pipe(clean, R.isEmpty), R.always(null)],
-    [R.T, clean],
+    [R.complement(_isText), R.always(null)],
+    [R.pipe(_clean, R.isEmpty), R.always(null)],
+    [R.T, _clean],
   ]);
 
   /**
@@ -104,7 +104,7 @@ const Dni = () => {
    * @param {Shape} shape One of `SHAPES`.
    * @returns {number} Its length.
    */
-  const lengthOf = (shape) => shape.digits + (shape.prefix === null ? 0 : shape.prefix.length);
+  const _lengthOf = (shape) => shape.digits + (shape.prefix === null ? 0 : shape.prefix.length);
 
   /**
    * Takes the digits out of a body that follows a shape.
@@ -113,7 +113,7 @@ const Dni = () => {
    * @param {string} body Everything but the control letter.
    * @returns {string} The digits.
    */
-  const digitsOf = (shape, body) =>
+  const _digitsOf = (shape, body) =>
     (shape.prefix === null ? body : body.slice(shape.prefix.length));
 
   /**
@@ -122,7 +122,7 @@ const Dni = () => {
    * @param {Shape} shape One of `SHAPES`.
    * @returns {(body: string) => boolean} Predicate.
    */
-  const hasTheLengthOf = (shape) => (body) => body.length === lengthOf(shape);
+  const _hasTheLengthOf = (shape) => (body) => body.length === _lengthOf(shape);
 
   /**
    * Builds the question "does this body start with that shape's prefix?".
@@ -130,7 +130,7 @@ const Dni = () => {
    * @param {Shape} shape One of `SHAPES`.
    * @returns {(body: string) => boolean} Predicate.
    */
-  const startsWithThePrefixOf = (shape) => (body) => shape.prefix === null
+  const _startsWithThePrefixOf = (shape) => (body) => shape.prefix === null
     || R.startsWith(shape.prefix, body);
 
   /**
@@ -139,7 +139,7 @@ const Dni = () => {
    * @param {Shape} shape One of `SHAPES`.
    * @returns {(body: string) => boolean} Predicate.
    */
-  const carriesOnlyDigits = (shape) => (body) => isDigits(digitsOf(shape, body));
+  const _carriesOnlyDigits = (shape) => (body) => _isDigits(_digitsOf(shape, body));
 
   /**
    * Tells whether a body follows one shape: its length, its prefix and its digits.
@@ -148,10 +148,10 @@ const Dni = () => {
    * @param {string} body Everything but the control letter.
    * @returns {boolean} True when it fits.
    */
-  const followsShape = (shape, body) => R.allPass([
-    hasTheLengthOf(shape),
-    startsWithThePrefixOf(shape),
-    carriesOnlyDigits(shape),
+  const _followsShape = (shape, body) => R.allPass([
+    _hasTheLengthOf(shape),
+    _startsWithThePrefixOf(shape),
+    _carriesOnlyDigits(shape),
   ])(body);
 
   /**
@@ -160,7 +160,7 @@ const Dni = () => {
    * @param {string} body Everything but the control letter.
    * @returns {Shape | null} The shape, or `null` when none fits.
    */
-  const shapeOf = (body) => SHAPES.find((shape) => followsShape(shape, body)) ?? null;
+  const _shapeOf = (body) => SHAPES.find((shape) => _followsShape(shape, body)) ?? null;
 
   /**
    * Reads everything but the control letter.
@@ -168,7 +168,7 @@ const Dni = () => {
    * @param {string} identifier Normalised identifier.
    * @returns {string} Its body.
    */
-  const bodyOf = (identifier) => identifier.slice(0, IDENTIFIER_LENGTH - 1);
+  const _bodyOf = (identifier) => identifier.slice(0, IDENTIFIER_LENGTH - 1);
 
   /**
    * Reads the control letter.
@@ -176,7 +176,7 @@ const Dni = () => {
    * @param {string} identifier Normalised identifier.
    * @returns {string} Its last character.
    */
-  const letterOf = (identifier) => identifier.slice(-1);
+  const _letterOf = (identifier) => identifier.slice(-1);
 
   /**
    * Reads the number the checksum is calculated over.
@@ -184,11 +184,11 @@ const Dni = () => {
    * @param {string} identifier Normalised identifier.
    * @returns {number | null} The number, or `null` when the body follows no shape.
    */
-  const numberOf = (identifier) => {
-    const body = bodyOf(identifier);
-    const shape = shapeOf(body);
+  const _numberOf = (identifier) => {
+    const body = _bodyOf(identifier);
+    const shape = _shapeOf(body);
 
-    return shape === null ? null : Number(`${shape.as}${digitsOf(shape, body)}`);
+    return shape === null ? null : Number(`${shape.as}${_digitsOf(shape, body)}`);
   };
 
   /**
@@ -197,7 +197,7 @@ const Dni = () => {
    * @param {number} number The identifier's number.
    * @returns {string} Its control letter.
    */
-  const controlLetterOf = (number) =>
+  const _controlLetterOf = (number) =>
     /** @type {string} */ (CONTROL_LETTERS[number % CONTROL_LETTERS_COUNT]);
 
   /**
@@ -206,7 +206,7 @@ const Dni = () => {
    * @param {string | null} identifier Normalised identifier.
    * @returns {boolean} True when it can be checked.
    */
-  const isWellFormed = (identifier) =>
+  const _isWellFormed = (identifier) =>
     identifier !== null && identifier.length === IDENTIFIER_LENGTH;
 
   /**
@@ -215,10 +215,10 @@ const Dni = () => {
    * @param {string} identifier Normalised identifier.
    * @returns {boolean} True when the letter is right.
    */
-  const controlsItself = (identifier) => {
-    const number = numberOf(identifier);
+  const _controlsItself = (identifier) => {
+    const number = _numberOf(identifier);
 
-    return number !== null && controlLetterOf(number) === letterOf(identifier);
+    return number !== null && _controlLetterOf(number) === _letterOf(identifier);
   };
 
   /**
@@ -227,8 +227,8 @@ const Dni = () => {
    * @param {string | null} identifier Normalised identifier, or nothing.
    * @returns {boolean} True when it is one a person could hold.
    */
-  const isWellFormedAndCorrect = (identifier) => isWellFormed(identifier)
-    && controlsItself(/** @type {string} */ (identifier));
+  const _isWellFormedAndCorrect = (identifier) => _isWellFormed(identifier)
+    && _controlsItself(/** @type {string} */ (identifier));
 
   /**
    * Tells whether the identifier has a shape and its control letter.
@@ -238,7 +238,7 @@ const Dni = () => {
    *
    * @type {(value: *) => boolean}
    */
-  const isValid = R.pipe(normalise, isWellFormedAndCorrect);
+  const isValid = R.pipe(normalise, _isWellFormedAndCorrect);
 
   /**
    * Tells whether there is something worth hiding.
@@ -246,7 +246,7 @@ const Dni = () => {
    * @param {string | null} identifier Normalised identifier.
    * @returns {boolean} True when it is long enough to keep four characters.
    */
-  const isReadable = (identifier) => identifier !== null && identifier.length >= IDENTIFIER_LENGTH;
+  const _isReadable = (identifier) => identifier !== null && identifier.length >= IDENTIFIER_LENGTH;
 
   /**
    * Keeps the last four characters and hides the rest.
@@ -254,7 +254,7 @@ const Dni = () => {
    * @param {string} identifier Normalised identifier with at least nine characters.
    * @returns {string} `***123X`.
    */
-  const shorten = (identifier) => `${HIDDEN}${identifier.slice(-VISIBLE_CHARACTERS)}`;
+  const _shorten = (identifier) => `${HIDDEN}${identifier.slice(-VISIBLE_CHARACTERS)}`;
 
   /**
    * Hides the identifier down to the four characters a person recognises.
@@ -270,7 +270,7 @@ const Dni = () => {
   const mask = (value) => {
     const identifier = normalise(value);
 
-    return isReadable(identifier) ? shorten(/** @type {string} */ (identifier)) : HIDDEN;
+    return _isReadable(identifier) ? _shorten(/** @type {string} */ (identifier)) : HIDDEN;
   };
 
   return Object.freeze({normalise, isValid, mask});

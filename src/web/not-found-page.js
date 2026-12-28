@@ -27,14 +27,14 @@ const NotFoundPage = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => texts[key] ?? '';
+  const _text = (key) => texts[key] ?? '';
 
   /**
    * Writes the title of the tab.
    *
    * @returns {string} The title.
    */
-  const title = () => text('title');
+  const title = () => _text('title');
 
   /**
    * Builds the body of the page.
@@ -43,9 +43,9 @@ const NotFoundPage = (config) => {
    */
   const body = () => [
     h('main', {attrs: {id: 'contenido'}}, [
-      h('h1', text('heading')),
-      h('p.lead', text('lead')),
-      h('p', [h('a', {attrs: {href: '/'}}, text('back'))]),
+      h('h1', _text('heading')),
+      h('p.lead', _text('lead')),
+      h('p', [h('a', {attrs: {href: '/'}}, _text('back'))]),
     ]),
   ];
 
