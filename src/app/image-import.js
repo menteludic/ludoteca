@@ -21,6 +21,11 @@
  * @typedef {import('../infra/sqlite/game-row.js').Game} Game
  */
 
+import * as R from 'ramda';
+
+/** A run that has not done anything yet. */
+const NOTHING_YET = Object.freeze({downloaded: 0, skipped: 0, failed: 0});
+
 /** The dependencies the importer of images needs. */
 const NEEDED = ['games', 'images', 'store', 'fetcher'];
 
@@ -56,25 +61,12 @@ const ImageImport = (config) => {
   const {games, images, store, fetcher} = deps;
 
   /**
-   * What a run starts counting from.
+   * Counts what happened in a run, with the three names it always answers.
    *
-   * @returns {{downloaded: number, skipped: number, failed: number}} Zero of everything.
-   */
-  const nothingYet = () => ({downloaded: 0, skipped: 0, failed: 0});
-
-  /**
-   * Adds one outcome to the count.
-   *
-   * @param {{downloaded: number, skipped: number, failed: number}} counts What is
-   *   counted so far.
-   * @param {'downloaded' | 'skipped' | 'failed'} outcome What just happened.
+   * @param {string[]} outcomes What happened, one per game.
    * @returns {{downloaded: number, skipped: number, failed: number}} The count.
    */
-  const bump = (counts, outcome) => ({
-    downloaded: counts.downloaded + (outcome === 'downloaded' ? 1 : 0),
-    skipped: counts.skipped + (outcome === 'skipped' ? 1 : 0),
-    failed: counts.failed + (outcome === 'failed' ? 1 : 0),
-  });
+  const countOf = (outcomes) => ({...NOTHING_YET, ...R.countBy(R.identity, outcomes)});
 
   /**
    * Writes what happened to the image of a game.
@@ -122,22 +114,22 @@ const ImageImport = (config) => {
   };
 
   /**
-   * Goes over the games that are waiting, one at a time.
+   * Goes over the games that are waiting, one at a time, gathering what happened
+   * to each one.
    *
    * @param {Game[]} waiting The games.
    * @param {number} index Where the run is.
-   * @param {{downloaded: number, skipped: number, failed: number}} counts What is
-   *   counted so far.
-   * @returns {Promise<{downloaded: number, skipped: number, failed: number}>} The count.
+   * @param {string[]} outcomes What happened so far, in order.
+   * @returns {Promise<string[]>} What happened to each one.
    */
-  const runFrom = async (waiting, index, counts) => {
-    if (index >= waiting.length) return counts;
+  const runFrom = async (waiting, index, outcomes) => {
+    if (index >= waiting.length) return outcomes;
 
     const game = /** @type {Game} */ (waiting[index]);
     const asked = images.actionFor(game) === 'download';
     const outcome = asked ? await download(game) : 'skipped';
 
-    return runFrom(waiting, index + 1, bump(counts, outcome));
+    return runFrom(waiting, index + 1, R.append(outcome, outcomes));
   };
 
   /**
@@ -147,9 +139,9 @@ const ImageImport = (config) => {
    * @returns {Promise<{downloaded: number, skipped: number, failed: number}>} The count.
    */
   const run = async (options = {}) => {
-    const waiting = games.pendingImages(options.limit);
+    const outcomes = await runFrom(games.pendingImages(options.limit), 0, []);
 
-    return runFrom(waiting, 0, nothingYet());
+    return countOf(outcomes);
   };
 
   return Object.freeze({run});

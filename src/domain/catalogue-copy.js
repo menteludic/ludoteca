@@ -6,7 +6,13 @@
  * which one it is: «Catan» and «Catan (2)». The number is the next one nobody
  * has taken, and a name that already carries one is still the same game: copying
  * «Catan (2)» gives «Catan (3)», not «Catan (2) (2)».
+ *
+ * Reading the numbers of the copies that are taken is three steps, and each one
+ * has a name: read the copy out of every name, keep the ones of this game, and
+ * read their numbers.
  */
+
+import * as R from 'ramda';
 
 /** A copy of a game, as its name writes it: the name and a number in brackets. */
 const COPY = /^(.*) \((\d+)\)$/;
@@ -37,16 +43,51 @@ const CatalogueCopy = () => {
   };
 
   /**
+   * Reads the copy a name carries, or nothing when it is not a copy.
+   *
+   * @param {string} name Name as it is shown.
+   * @returns {RegExpExecArray | null} The copy, or `null`.
+   */
+  const copyOf = (name) => COPY.exec(name);
+
+  /**
+   * Tells whether a copy belongs to the game being copied.
+   *
+   * @param {string} base Name of the game.
+   * @param {RegExpExecArray | null} found Copy read out of a name.
+   * @returns {boolean} True when the copy is of that game.
+   */
+  const isCopyOf = (base, found) => found !== null && found[1] === base;
+
+  /**
+   * Reads the number a copy carries.
+   *
+   * @param {RegExpExecArray | null} found Copy read out of a name, which the
+   *   filter has already checked.
+   * @returns {number} The number.
+   */
+  const numberOf = (found) => Number(/** @type {RegExpExecArray} */ (found)[2]);
+
+  /**
    * Reads the numbers the copies of a game have already taken.
    *
    * @param {string} base Name of the game.
    * @param {string[]} taken Names that are already in the catalogue.
    * @returns {number[]} The numbers taken.
    */
-  const numbersTaken = (base, taken) => taken
-    .map((name) => COPY.exec(name))
-    .filter((found) => found !== null && found[1] === base)
-    .map((found) => Number(/** @type {RegExpExecArray} */ (found)[2]));
+  const numbersTaken = (base, taken) => {
+    /**
+     * Tells whether a copy read out of a name is of the game being copied.
+     *
+     * @param {RegExpExecArray | null} found Copy read out of a name.
+     * @returns {boolean} True when the copy is of that game.
+     */
+    const isOfThatGame = (found) => isCopyOf(base, found);
+
+    // `R.filter` fights the types of a list that carries `null`; the three
+    // named steps read the same and compile.
+    return R.map(copyOf, taken).filter(isOfThatGame).map(numberOf);
+  };
 
   /**
    * Names the next copy of a game.

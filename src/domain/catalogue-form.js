@@ -8,10 +8,23 @@
  * The draft arrives as the form wrote it, which is text, and leaves as the
  * values the catalogue stores. Keeping both steps here is what stops the screen
  * from deciding what a valid number is.
+ *
+ * The refusals are read as questions: the fields that have to be filled, the
+ * numbers, and the answers that came back fine are dropped. Adding a field is
+ * adding a question to its list.
  */
+
+import * as R from 'ramda';
 
 /** The numbers of a game, in the order the form carries them. */
 const NUMBERS = ['year', 'minPlayers', 'maxPlayers', 'minMinutes', 'maxMinutes'];
+
+/** The fields that have to be filled for the game to exist. */
+const REQUIRED = ['name'];
+
+/**
+ * @typedef {{field: string, code: string}} Refusal
+ */
 
 /**
  * @typedef {object} CatalogueFormConfig
@@ -40,11 +53,22 @@ const CatalogueForm = (config) => {
   const textOf = (value) => String(value ?? '').trim();
 
   /**
-   * Says whether a number that was written can be read.
+   * Answers a field that has to be filled.
+   *
+   * @param {Record<string, *>} draft Fields of the form.
+   * @param {string} field Name of the field.
+   * @returns {Refusal | null} The refusal, or `null`.
+   */
+  const refusedRequired = (draft, field) => (textOf(draft[field]) === ''
+    ? {field, code: 'REQUIRED'}
+    : null);
+
+  /**
+   * Answers a number that was written but cannot be read.
    *
    * @param {Record<string, *>} draft Fields of the form.
    * @param {string} field Name of the number.
-   * @returns {{field: string, code: string} | null} The refusal, or `null`.
+   * @returns {Refusal | null} The refusal, or `null`.
    */
   const refusedNumber = (draft, field) => {
     const written = textOf(draft[field]);
@@ -55,20 +79,38 @@ const CatalogueForm = (config) => {
   };
 
   /**
+   * Answers the fields that have to be filled.
+   *
+   * @param {Record<string, *>} draft Fields of the form.
+   * @returns {Array<Refusal | null>} One answer per field.
+   */
+  const requiredAnswers = (draft) => REQUIRED
+    .map((/** @type {string} */ field) => refusedRequired(draft, field));
+
+  /**
+   * Answers the numbers of the form.
+   *
+   * @param {Record<string, *>} draft Fields of the form.
+   * @returns {Array<Refusal | null>} One answer per number.
+   */
+  const numberAnswers = (draft) => NUMBERS
+    .map((/** @type {string} */ field) => refusedNumber(draft, field));
+
+  /**
+   * Reads an answer as a list of none or one, so the lists join without holes.
+   *
+   * @param {Refusal | null} answer What a question answered.
+   * @returns {Refusal[]} The refusal, or nothing.
+   */
+  const asList = (answer) => (answer === null ? [] : [answer]);
+
+  /**
    * Names every field of the draft that is wrong, or answers nothing.
    *
    * @param {Record<string, *>} draft Fields of the form.
-   * @returns {Array<{field: string, code: string}>} What is wrong, field by field.
+   * @returns {Refusal[]} What is wrong, field by field.
    */
-  const refusals = (draft) => {
-    const found = textOf(draft.name) === '' ? [{field: 'name', code: 'REQUIRED'}] : [];
-
-    return NUMBERS.reduce((wrong, field) => {
-      const refusal = refusedNumber(draft, field);
-
-      return refusal === null ? wrong : [...wrong, refusal];
-    }, found);
-  };
+  const refusals = (draft) => R.chain(asList, [...requiredAnswers(draft), ...numberAnswers(draft)]);
 
   /**
    * Reads a number that passed its rule, or says it is not known.
@@ -101,7 +143,7 @@ const CatalogueForm = (config) => {
 
 /**
  * @typedef {object} CatalogueFormShape
- * @property {(draft: Record<string, *>) => Array<{field: string, code: string}>} refusals
+ * @property {(draft: Record<string, *>) => Refusal[]} refusals
  * @property {(draft: Record<string, *>) => object} entryOf
  */
 
