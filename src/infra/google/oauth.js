@@ -152,7 +152,9 @@ const GoogleOAuth = (config) => {
     const answer = await _fetchOrNull(KEYS_URL);
     const body = answer === null ? null : await _jsonOf(answer);
     const keys = /** @type {{keys?: object[]}} */ (body)?.keys;
-    const read = _isAKeySet(keys) ? {at: clock.nowMs(), keys: /** @type {object[]} */ (keys)} : null;
+    const read = _isAKeySet(keys)
+      ? {at: clock.nowMs(), keys: /** @type {object[]} */ (keys)}
+      : null;
 
     // A read that failed leaves the keys that were already there in place: a
     // token signed before the keys rotate is still valid.

@@ -201,7 +201,8 @@ const GoogleLogin = (config) => {
     linkage === identity.LINKAGE.CONFLICT;
 
   // Tells whether nobody holds the address yet.
-  const _isNewAddress = (/** @type {KnownInput} */ {linkage}) => linkage === identity.LINKAGE.CREATE;
+  const _isNewAddress = (/** @type {KnownInput} */ {linkage}) =>
+    linkage === identity.LINKAGE.CREATE;
 
   /**
    * The three ways an account and a person meet, each with its answer: an
