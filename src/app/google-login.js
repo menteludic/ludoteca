@@ -13,9 +13,15 @@
  * same person, so an account that already has that address gets the Google
  * identifier written into it. The one case that cannot be resolved is an address
  * already linked to another Google account, and that is a conflict.
+ *
+ * Both halves read as tables: what is wrong with the answer, who is behind the
+ * token, and how the account and the person meet. Every question has a name, so
+ * the tables read as sentences and the steps keep their own line.
  */
 
-/** The dependencies every case needs. */ 
+import * as R from 'ramda';
+
+/** The dependencies every case needs. */
 const NEEDED = ['users', 'webSession', 'result', 'clock', 'identity', 'google', 'pkce',
   'clientId', 'redirectUri'];
 
@@ -52,9 +58,15 @@ const ATTEMPT_SECONDS = 600;
  */
 
 /**
+ * @typedef {object} Answer
+ * @property {Record<string, *>} query What Google put in the address.
+ * @property {Attempt | null} attempt What this browser kept, when it kept it.
+ */
+
+/**
  * @typedef {object} KnownInput
  * @property {import('../infra/sqlite/users.js').Account} account Account that is there.
- * @property {import('../domain/google-identity.js').GooglePerson} person Who arrived.
+ * @property {GooglePerson} person Who arrived.
  * @property {string} linkage How the account and the person meet.
  * @property {number} at The instant.
  */
@@ -81,35 +93,80 @@ const GoogleLogin = (config) => {
   // Builds a failed outcome with a stable code.
   const _fail = (/** @type {string} */ code) => result.fail(code);
 
-  // Tells whether the answer carries the state this browser sent.
-  const _answersOurState = (/** @type {{query: Record<string, *>, attempt: Attempt | null}} */
-    {query, attempt}) => attempt !== null && query.state !== undefined
-    && query.state === attempt.state;
+  // Tells whether Google said no, instead of answering.
+  const _wasRefused = (/** @type {Answer} */ {query}) => query.error !== undefined;
 
   // Tells whether the answer carries a code to exchange.
-  const _carriesACode = (/** @type {{query: Record<string, *>}} */ {query}) =>
-    typeof query.code === 'string' && query.code !== '';
+  const _carriesACode = (/** @type {Answer} */ {query}) => typeof query.code === 'string'
+    && query.code !== '';
 
-  // Tells whether Google said no, instead of answering.
-  const _wasRefused = (/** @type {{query: Record<string, *>}} */ {query}) =>
-    query.error !== undefined;
+  // Tells whether the answer carries the state this browser sent.
+  const _answersOurState = (/** @type {Answer} */ {query, attempt}) => attempt !== null
+    && query.state !== undefined && query.state === attempt.state;
+
+  // Tells whether the answer is not the one this browser started.
+  const _isNotOurAnswer = (/** @type {Answer} */ answer) => !_answersOurState(answer)
+    || !_carriesACode(answer);
 
   /**
-   * Opens the session of an account that is already there, linking it to Google
-   * when it had no Google behind it.
+   * Reads what is wrong with the answer, before anything is exchanged. Google
+   * saying no is not the same as an answer that does not fit this request, and
+   * the person reads a different sentence for each.
    *
-   * @param {{account: object, person: object, linkage: string, at: number}} input
-   *   Account, the person and how they meet.
+   * @type {(answer: Answer) => string | null}
+   */
+  const _refusalOf = R.cond([
+    [_wasRefused, R.always('OAUTH_REFUSED')],
+    [_isNotOurAnswer, R.always('OAUTH_STATE')],
+    [R.T, R.always(null)],
+  ]);
+
+  // Tells whether the token is one of ours and names somebody.
+  const _namesOurPerson = (/** @type {{claims: object | null, at: number}} */ {claims, at}) =>
+    claims !== null && identity.claimsAreOurs({claims, clientId, at});
+
+  /**
+   * Reads the person Google named, or nothing when the answer is not one of
+   * ours. Two steps, each one able to say no on its own: the exchange, and the
+   * claims behind the token it handed back.
+   *
+   * @param {{code: string, verifier: string, at: number}} input What to exchange.
+   * @returns {Promise<GooglePerson | null>} Who it is, or `null`.
+   */
+  const _personOf = async ({code, verifier, at}) => {
+    const exchanged = await google.exchange({code, verifier});
+
+    if (exchanged === null) return null;
+
+    const claims = await google.claimsOf(exchanged.idToken);
+
+    return _namesOurPerson({claims, at}) ? identity.identityOf(claims) : null;
+  };
+
+  // Tells whether the account still has to be linked to this Google account.
+  const _needsLinking = (/** @type {string} */ linkage) => linkage === identity.LINKAGE.LINK;
+
+  // Writes the Google identifier into an account that had none (RF-102), and
+  // answers the same input, so it can sit in the middle of a chain.
+  const _linkToGoogle = (/** @type {KnownInput} */ input) => {
+    const {account, person, at} = input;
+
+    users.setGoogleSub({userId: account.id, googleSub: person.subject, updatedAt: clock.toIso(at)});
+
+    return input;
+  };
+
+  /**
+   * Opens the session of an account that is already there, linking it first when
+   * it had no Google behind it.
+   *
+   * @param {KnownInput} input Account, the person and how they meet.
    * @returns {{userId: string, token: string, maxAgeSeconds: number}} The session.
    */
-  const _openKnown = (/** @type {KnownInput} */ {account, person, linkage, at}) => {
-    if (linkage === identity.LINKAGE.LINK) {
-      users.setGoogleSub({
-        userId: account.id, googleSub: person.subject, updatedAt: clock.toIso(at),
-      });
-    }
+  const _openKnown = (input) => {
+    const linked = R.when(R.always(_needsLinking(input.linkage)), _linkToGoogle)(input);
 
-    return webSession.open(account.id, at);
+    return webSession.open(linked.account.id, input.at);
   };
 
   /**
@@ -117,12 +174,11 @@ const GoogleLogin = (config) => {
    * opens its session. No password is stored: the account only enters with
    * Google (the schema allows a hash that is not there).
    *
-   * @param {{person: object, at: number}} input The person and the instant.
+   * @param {KnownInput} input The person and the instant.
    * @returns {Outcome} The session, or a conflict when the address was taken in
    *   the meantime.
    */
-  const _createWithGoogle = (/** @type {{person: GooglePerson, at: number}} */
-    {person, at}) => {
+  const _createWithGoogle = ({person, at}) => {
     const userId = users.create({
       email: person.email,
       passwordHash: null,
@@ -134,36 +190,55 @@ const GoogleLogin = (config) => {
     return userId === null ? _fail('OAUTH_CONFLICT') : _ok(webSession.open(userId, at));
   };
 
+  // Opens the session of an account that is already there, as an outcome.
+  const _openTheAccount = (/** @type {KnownInput} */ input) => _ok(_openKnown(input));
+
+  // Refuses an address that already belongs to another Google account.
+  const _refuseTheConflict = () => _fail('OAUTH_CONFLICT');
+
+  // Tells whether the address already belongs to another Google account.
+  const _isAConflict = (/** @type {KnownInput} */ {linkage}) =>
+    linkage === identity.LINKAGE.CONFLICT;
+
+  // Tells whether nobody holds the address yet.
+  const _isNewAddress = (/** @type {KnownInput} */ {linkage}) => linkage === identity.LINKAGE.CREATE;
+
+  /**
+   * The three ways an account and a person meet, each with its answer: an
+   * address of somebody else is a conflict, an address nobody holds is a new
+   * account, and anything else is the session of the account that is there.
+   *
+   * @type {(input: KnownInput) => Outcome}
+   */
+  const _answerFor = R.cond([
+    [_isAConflict, _refuseTheConflict],
+    [_isNewAddress, _createWithGoogle],
+    [R.T, _openTheAccount],
+  ]);
+
   /**
    * Signs the person in: links the account when there is one with that address,
    * creates it when there is none, and refuses a conflict.
    *
-   * @param {{person: object, at: number}} input The person Google named and the
-   *   instant.
+   * @param {{person: GooglePerson, at: number}} input The person Google named and
+   *   the instant.
    * @returns {Outcome} The session, or the refusal.
    */
-  const _signInWith = (/** @type {{person: GooglePerson, at: number}} */ {person, at}) => {
+  const _signInWith = ({person, at}) => {
     const account = users.findByEmail(person.email);
     const linkage = identity.linkageOf({identity: person, account});
 
-    if (linkage === identity.LINKAGE.CONFLICT) return _fail('OAUTH_CONFLICT');
-
-    // The narrowing travels in the same expression: `linkageOf` answers a name,
-    // it cannot tell the compiler that the account is there.
-    return account !== null && linkage !== identity.LINKAGE.CREATE
-      ? _ok(_openKnown({account, person, linkage, at}))
-      : _createWithGoogle({person, at});
+    return _answerFor({person, account, linkage, at});
   };
 
   /**
    * Starts a sign in: draws what ties the answer to this browser and builds the
    * address to visit.
    *
-   * @param {{at: number}} input The instant.
    * @returns {Outcome} The address, the state, the verifier and how long the
    *   attempt lives.
    */
-  const begin = ({at}) => {
+  const begin = () => {
     const state = pkce.newState();
     const verifier = pkce.newVerifier();
 
@@ -174,35 +249,29 @@ const GoogleLogin = (config) => {
       state,
       verifier,
       maxAgeSeconds: ATTEMPT_SECONDS,
-      at,
     });
   };
 
   /**
-   * Finishes a sign in with what Google sent back.
+   * Finishes a sign in with what Google sent back: what is wrong with the
+   * answer, who is behind the token, and what the account does with that person.
    *
    * @param {{query: Record<string, *>, attempt: Attempt | null,
    *   at: number}} input What came back, what this browser kept and the instant.
    * @returns {Promise<Outcome>} The session, or the refusal.
    */
   const complete = async ({query, attempt, at}) => {
-    if (_wasRefused({query})) return _fail('OAUTH_REFUSED');
-    if (!_answersOurState({query, attempt}) || !_carriesACode({query})) return _fail('OAUTH_STATE');
+    const refusal = _refusalOf({query, attempt});
 
-    const exchanged = await google.exchange({
+    if (refusal !== null) return _fail(refusal);
+
+    const person = await _personOf({
       code: /** @type {string} */ (query.code),
       verifier: /** @type {Attempt} */ (attempt).verifier,
+      at,
     });
 
-    if (exchanged === null) return _fail('OAUTH_IDENTITY');
-
-    const claims = await google.claimsOf(exchanged.idToken);
-
-    if (claims === null || !identity.claimsAreOurs({claims, clientId, at})) {
-      return _fail('OAUTH_IDENTITY');
-    }
-
-    return _signInWith({person: identity.identityOf(claims), at});
+    return person === null ? _fail('OAUTH_IDENTITY') : _signInWith({person, at});
   };
 
   return Object.freeze({begin, complete});
@@ -210,7 +279,7 @@ const GoogleLogin = (config) => {
 
 /**
  * @typedef {object} GoogleLoginShape
- * @property {(input: {at: number}) => Outcome} begin
+ * @property {() => Outcome} begin
  * @property {(input: {query: Record<string, *>, attempt: Attempt | null,
  *   at: number}) => Promise<Outcome>} complete
  */

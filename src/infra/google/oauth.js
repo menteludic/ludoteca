@@ -8,9 +8,17 @@
  * decides what to tell the person; this module only answers whether there is an
  * identity behind the token.
  *
+ * The reading is a sequence and not a table — decode, look at the header, find
+ * the key, verify — because every step can say no and the next one needs what
+ * the previous one produced. What each step asks has a name, so the guards read
+ * as sentences; the two `try` blocks are the boundary with JSON and with
+ * `node:crypto`, which throw where this module answers a value.
+ *
  * The published keys are read once and kept for an hour: they rotate, and a
  * process that never looked again would start refusing valid tokens.
  */
+
+import * as R from 'ramda';
 
 /** The form the token endpoint reads. */
 const FORM_TYPE = 'application/x-www-form-urlencoded';
@@ -60,6 +68,24 @@ const GoogleOAuth = (config) => {
    * @type {{at: number, keys: object[]} | null} */
   let published = null;
 
+  // Tells whether a value is text with something in it.
+  const _hasSomething = (/** @type {*} */ value) => typeof value === 'string' && value !== '';
+
+  // Tells whether an answer came back, and came back well.
+  const _isAGoodAnswer = (/** @type {*} */ answer) => answer !== null && answer.ok === true;
+
+  // Tells whether a token is made of the three parts a token is made of.
+  const _hasThreeParts = (/** @type {*} */ idToken) => _hasSomething(idToken)
+    && String(idToken).split('.').length === TOKEN_PARTS;
+
+  // Reads a token as its three parts, or nothing when it is not one.
+  const _partsOf = (/** @type {*} */ idToken) => (_hasThreeParts(idToken)
+    ? String(idToken).split('.')
+    : null);
+
+  // Tells whether a header says the token is signed the way Google signs.
+  const _isGoogleSigned = (/** @type {*} */ header) => header?.alg === TOKEN_ALGORITHM;
+
   // Reads a part of a token as JSON, or nothing when it is not JSON.
   const _partOf = (/** @type {string} */ text) => {
     try {
@@ -69,13 +95,11 @@ const GoogleOAuth = (config) => {
     }
   };
 
-  // Reads a token as its three parts, or nothing when it does not have three.
-  const _partsOf = (/** @type {*} */ idToken) => {
-    if (typeof idToken !== 'string' || idToken === '') return null;
+  // Reads the token out of the body of an answer, when it carries one.
+  const _tokenOf = (/** @type {*} */ body) => {
+    const idToken = /** @type {{id_token?: *}} */ (body)?.id_token;
 
-    const parts = idToken.split('.');
-
-    return parts.length === TOKEN_PARTS ? parts : null;
+    return _hasSomething(idToken) ? {idToken: String(idToken)} : null;
   };
 
   /**
@@ -105,9 +129,17 @@ const GoogleOAuth = (config) => {
   // Tells whether the keys that were read are still fresh.
   const _keysAreFresh = () => published !== null && clock.nowMs() - published.at < KEYS_TTL_MS;
 
-  // Tells whether a published key is the one that signed a token.
-  const _isTheSigningKey = (/** @type {*} */ key, /** @type {string} */ kid) =>
-    /** @type {{kid: string}} */ (key).kid === kid;
+  // Tells whether what was read is a set of keys worth remembering.
+  const _isAKeySet = (/** @type {*} */ keys) => Array.isArray(keys) && keys.length > 0;
+
+  /**
+   * Builds the question that tells whether a published key is the one that
+   * signed a token.
+   *
+   * @param {string} kid Identifier of the key that signed.
+   * @returns {(key: *) => boolean} The question.
+   */
+  const _signsWith = (kid) => (key) => /** @type {{kid: string}} */ (key).kid === kid;
 
   /**
    * Reads the keys Google publishes, from the cache when they are fresh.
@@ -120,8 +152,11 @@ const GoogleOAuth = (config) => {
     const answer = await _fetchOrNull(KEYS_URL);
     const body = answer === null ? null : await _jsonOf(answer);
     const keys = /** @type {{keys?: object[]}} */ (body)?.keys;
+    const read = _isAKeySet(keys) ? {at: clock.nowMs(), keys: /** @type {object[]} */ (keys)} : null;
 
-    if (Array.isArray(keys) && keys.length > 0) published = {at: clock.nowMs(), keys};
+    // A read that failed leaves the keys that were already there in place: a
+    // token signed before the keys rotate is still valid.
+    published = read ?? published;
 
     return published === null ? [] : published.keys;
   };
@@ -130,11 +165,7 @@ const GoogleOAuth = (config) => {
   const _keyFor = async (/** @type {string} */ kid) => {
     const keys = await _publishedKeys();
 
-    for (const key of keys) {
-      if (_isTheSigningKey(key, kid)) return key;
-    }
-
-    return null;
+    return R.find(_signsWith(kid), keys) ?? null;
   };
 
   // Tells whether the signature of a token holds under a published key.
@@ -146,6 +177,25 @@ const GoogleOAuth = (config) => {
     } catch {
       return false;
     }
+  };
+
+  /**
+   * Reads the claims of a token whose header is already known to be Google's,
+   * after proving its signature with the key that says it signed it.
+   *
+   * @param {{parts: string[], header: object}} input Parts and header of a token.
+   * @returns {Promise<object | null>} The claims, or `null`.
+   */
+  const _verifiedClaimsOf = async ({parts, header}) => {
+    const [headerPart, payloadPart, signaturePart] = parts;
+    const key = await _keyFor(String(/** @type {{kid?: *}} */ (header).kid));
+    const claims = _partOf(String(payloadPart));
+    const signingInput = `${String(headerPart)}.${String(payloadPart)}`;
+    const proved = key !== null && claims !== null && _signatureHolds({
+      key, signingInput, signaturePart: String(signaturePart),
+    });
+
+    return proved ? claims : null;
   };
 
   /**
@@ -170,11 +220,9 @@ const GoogleOAuth = (config) => {
       method: 'POST', headers: {'content-type': FORM_TYPE}, body: form.toString(),
     });
 
-    if (answer === null || !answer.ok) return null;
-
-    const idToken = /** @type {{id_token?: string}} */ (await _jsonOf(answer))?.id_token;
-
-    return typeof idToken === 'string' && idToken !== '' ? {idToken} : null;
+    // No answer and an answer Google refused are the same to the caller: there
+    // is no token to read.
+    return _isAGoodAnswer(answer) ? _tokenOf(await _jsonOf(answer)) : null;
   };
 
   /**
@@ -187,24 +235,11 @@ const GoogleOAuth = (config) => {
    */
   const claimsOf = async (idToken) => {
     const parts = _partsOf(idToken);
+    const header = parts === null ? null : _partOf(String(parts[0]));
 
-    if (parts === null) return null;
-
-    const headerPart = /** @type {string} */ (parts[0]);
-    const payloadPart = /** @type {string} */ (parts[1]);
-    const signaturePart = /** @type {string} */ (parts[2]);
-    const header = /** @type {{alg?: string, kid?: string}} */ (_partOf(headerPart));
-    const claims = _partOf(payloadPart);
-
-    if (header === null || claims === null || header.alg !== TOKEN_ALGORITHM) return null;
-
-    const key = await _keyFor(String(header.kid));
-
-    if (key === null) return null;
-
-    const signingInput = `${headerPart}.${payloadPart}`;
-
-    return _signatureHolds({key, signingInput, signaturePart}) ? claims : null;
+    return _isGoogleSigned(header)
+      ? _verifiedClaimsOf({parts: /** @type {string[]} */ (parts), header: header})
+      : null;
   };
 
   return Object.freeze({exchange, claimsOf});

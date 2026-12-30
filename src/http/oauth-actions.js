@@ -76,7 +76,7 @@ const OAuthActions = (config) => {
    * @returns {Response} The redirect.
    */
   const handleGoogleStart = (c) => {
-    const outcome = googleLogin.begin({at: clock.nowMs()});
+    const outcome = googleLogin.begin();
 
     if (!outcome.ok) return c.redirect(FAILED_PATH, SEE_OTHER);
 
