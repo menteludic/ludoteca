@@ -85,7 +85,7 @@ const ResetRules = (config) => {
    * @param {ResetRow} row Token as stored.
    * @returns {boolean} True when it has a use.
    */
-  const isSpent = (row) => row.usedAt !== null;
+  const _isSpent = (row) => row.usedAt !== null;
 
   /**
    * Tells whether a token has not expired at an instant.
@@ -94,7 +94,7 @@ const ResetRules = (config) => {
    * @param {number} at Instant to place, in milliseconds.
    * @returns {boolean} True when its half hour has not passed.
    */
-  const hasNotExpired = (row, at) => time.toMs(row.expiresAt) >= at;
+  const _hasNotExpired = (row, at) => time.toMs(row.expiresAt) >= at;
 
   /**
    * Tells whether a token can be used.
@@ -103,8 +103,8 @@ const ResetRules = (config) => {
    * @returns {boolean} True when it has not been spent and has not expired.
    */
   const isUsable = ({row, at}) => row !== null
-    && !isSpent(row)
-    && hasNotExpired(row, at);
+    && !_isSpent(row)
+    && _hasNotExpired(row, at);
 
   /**
    * Tells whether an account may ask for another token.

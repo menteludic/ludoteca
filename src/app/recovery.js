@@ -88,14 +88,14 @@ const Recovery = (config) => {
    *
    * @type {(value: *) => Outcome}
    */
-  const ok = (value) => result.ok(value);
+  const _ok = (value) => result.ok(value);
 
   /**
    * Builds a failed outcome with a stable code.
    *
    * @type {(code: string, params?: object) => Outcome}
    */
-  const fail = (code, params) => result.fail(code, params);
+  const _fail = (code, params) => result.fail(code, params);
 
   /**
    * Reads the address as typed, normalised.
@@ -103,7 +103,7 @@ const Recovery = (config) => {
    * @param {RecoveryInput} input What the form sent.
    * @returns {string | null} The address, or `null` when it is not one.
    */
-  const emailOf = (input) => (utilities.isString(input.email)
+  const _emailOf = (input) => (utilities.isString(input.email)
     ? /** @type {string} */ (input.email).trim().toLowerCase()
     : null);
 
@@ -113,7 +113,7 @@ const Recovery = (config) => {
    * @param {string} token Token in clear.
    * @returns {string} Absolute address of the form.
    */
-  const linkOf = (token) => `${baseUrl}${RESET_PATH}?token=${token}`;
+  const _linkOf = (token) => `${baseUrl}${RESET_PATH}?token=${token}`;
 
   /**
    * Writes the letter that carries a link.
@@ -122,10 +122,10 @@ const Recovery = (config) => {
    * @param {string} token Token in clear.
    * @returns {*} Whatever the transport answered.
    */
-  const sendLetter = (email, token) => mail.send({
+  const _sendLetter = (email, token) => mail.send({
     to: email,
     subject: messages.mail.reset.subject,
-    text: messages.mail.reset.body.replace('{link}', linkOf(token)),
+    text: messages.mail.reset.body.replace('{link}', _linkOf(token)),
   });
 
   /**
@@ -135,7 +135,7 @@ const Recovery = (config) => {
    * @param {number} at Instant of the ask, in milliseconds.
    * @returns {boolean} True when the limit leaves room.
    */
-  const mayAskNow = (userId, at) => rules.isWithinLimit({
+  const _mayAskNow = (userId, at) => rules.isWithinLimit({
     recent: resets.countSince(userId, rules.windowStartOf(at)),
   });
 
@@ -146,8 +146,8 @@ const Recovery = (config) => {
    * @param {number} at Instant of the ask, in milliseconds.
    * @returns {string | null} The token in clear, or `null`.
    */
-  const issueToken = (userId, at) => {
-    if (!mayAskNow(userId, at)) return null;
+  const _issueToken = (userId, at) => {
+    if (!_mayAskNow(userId, at)) return null;
 
     const drawn = resets.draw();
     const createdAt = clock.toIso(at);
@@ -165,10 +165,10 @@ const Recovery = (config) => {
    * @param {Ask} input Account and instant.
    * @returns {void}
    */
-  const sendToKnownAccount = (input) => {
-    const token = issueToken(input.account.id, input.at);
+  const _sendToKnownAccount = (input) => {
+    const token = _issueToken(input.account.id, input.at);
 
-    if (token !== null) sendLetter(input.account.email, token);
+    if (token !== null) _sendLetter(input.account.email, token);
   };
 
   /**
@@ -177,12 +177,12 @@ const Recovery = (config) => {
    * @type {(input: RecoveryInput) => Outcome}
    */
   const requestReset = (input) => {
-    const email = emailOf(input);
+    const email = _emailOf(input);
     const account = email === null ? null : users.findByEmail(email);
 
-    if (account !== null) sendToKnownAccount({account, at: input.at});
+    if (account !== null) _sendToKnownAccount({account, at: input.at});
 
-    return ok({sent: true});
+    return _ok({sent: true});
   };
 
   /**
@@ -191,7 +191,7 @@ const Recovery = (config) => {
    * @param {RecoveryInput} input Token as typed.
    * @returns {import('../domain/reset-rules.js').ResetRow | null} The row, or `null`.
    */
-  const rowOf = (input) => (utilities.isString(input.token)
+  const _rowOf = (input) => (utilities.isString(input.token)
     ? resets.findByHash(resets.hashOf(/** @type {string} */ (input.token)))
     : null);
 
@@ -201,7 +201,7 @@ const Recovery = (config) => {
    * @param {RecoveryInput} input What the form sent.
    * @returns {boolean} True when it is too short.
    */
-  const hasWeakPassword = (input) => passwords.validateLength(input.password) !== null;
+  const _hasWeakPassword = (input) => passwords.validateLength(input.password) !== null;
 
   /**
    * Writes the new password and closes every open token of the account.
@@ -209,7 +209,7 @@ const Recovery = (config) => {
    * @param {Write} input Row that was spent and the new password.
    * @returns {Outcome} What the account asks for.
    */
-  const writePassword = (input) => {
+  const _writePassword = (input) => {
     users.setPasswordHash({
       userId: input.row.userId,
       passwordHash: passwords.hash(/** @type {string} */ (input.password)),
@@ -217,7 +217,7 @@ const Recovery = (config) => {
     });
     resets.spendAll(input.row.userId, clock.toIso(input.at));
 
-    return ok({userId: input.row.userId});
+    return _ok({userId: input.row.userId});
   };
 
   /**
@@ -226,16 +226,16 @@ const Recovery = (config) => {
    * @param {RecoveryInput} input Token and the new password.
    * @returns {Outcome} The account, or the refusal.
    */
-  const spendAndWrite = (input) => {
-    const row = rowOf(input);
+  const _spendAndWrite = (input) => {
+    const row = _rowOf(input);
 
-    if (row === null || !rules.isUsable({row, at: input.at})) return fail('RESET_TOKEN_INVALID');
+    if (row === null || !rules.isUsable({row, at: input.at})) return _fail('RESET_TOKEN_INVALID');
 
     const spent = resets.spend(row.id, clock.toIso(input.at));
 
     return spent
-      ? writePassword({row, password: input.password, at: input.at})
-      : fail('RESET_TOKEN_INVALID');
+      ? _writePassword({row, password: input.password, at: input.at})
+      : _fail('RESET_TOKEN_INVALID');
   };
 
   /**
@@ -243,7 +243,7 @@ const Recovery = (config) => {
    *
    * @returns {Outcome} The refusal, naming the field.
    */
-  const refusePassword = () => fail('VALIDATION', {field: 'password'});
+  const _refusePassword = () => _fail('VALIDATION', {field: 'password'});
 
   /**
    * Changes the password with the link the person brought.
@@ -251,8 +251,8 @@ const Recovery = (config) => {
    * @type {(input: RecoveryInput) => Outcome}
    */
   const resetPassword = R.cond([
-    [hasWeakPassword, refusePassword],
-    [R.T, spendAndWrite],
+    [_hasWeakPassword, _refusePassword],
+    [R.T, _spendAndWrite],
   ]);
 
   return Object.freeze({requestReset, resetPassword});

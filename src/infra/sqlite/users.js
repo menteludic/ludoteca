@@ -87,7 +87,7 @@ const Users = (config) => {
    * @param {object} row Row as the database returns it.
    * @returns {Account} Account.
    */
-  const toAccount = (row) => {
+  const _toAccount = (row) => {
     const stored = /** @type {{id: string, email: string, password_hash: string | null,
       google_sub: string | null, first_name: string | null, last_name: string | null,
       dni_encrypted: Uint8Array | null, dni_masked: string | null,
@@ -120,7 +120,7 @@ const Users = (config) => {
   const findByEmail = (email) => {
     const row = database.prepare(SELECT_BY_EMAIL).get(email);
 
-    return row === undefined ? null : toAccount(row);
+    return row === undefined ? null : _toAccount(row);
   };
 
   /**
@@ -132,7 +132,7 @@ const Users = (config) => {
   const findById = (id) => {
     const row = database.prepare(SELECT_BY_ID).get(id);
 
-    return row === undefined ? null : toAccount(row);
+    return row === undefined ? null : _toAccount(row);
   };
 
   /**

@@ -73,7 +73,7 @@ const Catalogue = (config) => {
    * @param {Refusal[]} found What is wrong, field by field.
    * @returns {Outcome} The refusal.
    */
-  const refusalOf = (found) => fail('VALIDATION', {
+  const _refusalOf = (found) => fail('VALIDATION', {
     field: /** @type {Refusal} */ (found[0]).field,
     fields: found,
   });
@@ -84,7 +84,7 @@ const Catalogue = (config) => {
    * @param {Record<string, *>} draft Fields of the game.
    * @returns {Outcome | null} The refusal, or `null`.
    */
-  const refusedDraft = (draft) => R.ifElse(R.isEmpty, R.always(null), refusalOf)(
+  const _refusedDraft = (draft) => R.ifElse(R.isEmpty, R.always(null), _refusalOf)(
     form.refusals(draft),
   );
 
@@ -94,7 +94,7 @@ const Catalogue = (config) => {
    * @param {Game} game Game as the repository hands it out.
    * @returns {object} The fields a copy carries over.
    */
-  const fieldsOf = (game) => ({
+  const _fieldsOf = (game) => ({
     year: game.year,
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
@@ -109,7 +109,7 @@ const Catalogue = (config) => {
    * @param {Game} game Game as the repository hands it out.
    * @returns {object} The line.
    */
-  const lineOf = (game) => ({
+  const _lineOf = (game) => ({
     id: game.id,
     name: game.name,
     year: game.year,
@@ -124,7 +124,7 @@ const Catalogue = (config) => {
    * @param {string} term What was typed; empty means the whole catalogue.
    * @returns {object[]} One line per game.
    */
-  const list = (term) => R.map(lineOf, admin.searchAll(term));
+  const list = (term) => R.map(_lineOf, admin.searchAll(term));
 
   /**
    * Writes a game by hand, or answers every field it is refused for.
@@ -132,7 +132,7 @@ const Catalogue = (config) => {
    * @param {Record<string, *>} draft Fields of the game.
    * @returns {Outcome} The identifier or the refusal.
    */
-  const create = (draft) => refusedDraft(draft)
+  const create = (draft) => _refusedDraft(draft)
     ?? ok({id: admin.insertOne(form.entryOf(draft), clock())});
 
   /**
@@ -142,10 +142,10 @@ const Catalogue = (config) => {
    * @param {Game} game Game being copied.
    * @returns {object} What the new row carries.
    */
-  const copyOf = (game) => {
+  const _copyOf = (game) => {
     const base = copy.baseOf(game.name);
 
-    return {...fieldsOf(game), name: copy.nextCopyName(base, admin.namesLike(base))};
+    return {..._fieldsOf(game), name: copy.nextCopyName(base, admin.namesLike(base))};
   };
 
   /**
@@ -157,7 +157,7 @@ const Catalogue = (config) => {
   const duplicate = (id) => {
     const game = admin.findById(id);
 
-    return game === null ? fail('NOT_FOUND') : ok({id: admin.insertOne(copyOf(game), clock())});
+    return game === null ? fail('NOT_FOUND') : ok({id: admin.insertOne(_copyOf(game), clock())});
   };
 
   /**
@@ -168,7 +168,7 @@ const Catalogue = (config) => {
    * @param {boolean} retired True when it is being taken out.
    * @returns {Outcome | null} The refusal, or `null`.
    */
-  const refusedLoan = (id, retired) => (retired === true && admin.isOnLoan(id)
+  const _refusedLoan = (id, retired) => (retired === true && admin.isOnLoan(id)
     ? fail('GAME_ON_LOAN')
     : null);
 
@@ -179,7 +179,7 @@ const Catalogue = (config) => {
    * @param {boolean} retired True to take it out, false to put it back.
    * @returns {Outcome} True, or the reason.
    */
-  const written = (id, retired) => (admin.setRetired({id, retired: retired === true})
+  const _written = (id, retired) => (admin.setRetired({id, retired: retired === true})
     ? ok(true)
     : fail('NOT_FOUND'));
 
@@ -193,7 +193,7 @@ const Catalogue = (config) => {
   const setRetired = (id, retired) => {
     const game = admin.findById(id);
 
-    return game === null ? fail('NOT_FOUND') : refusedLoan(id, retired) ?? written(id, retired);
+    return game === null ? fail('NOT_FOUND') : _refusedLoan(id, retired) ?? _written(id, retired);
   };
 
   /**

@@ -74,7 +74,7 @@ const Resets = (config) => {
    * @param {*} result What the statement answered.
    * @returns {number} The count, as a number.
    */
-  const changesOf = (result) => Number(result?.changes ?? 0);
+  const _changesOf = (result) => Number(result?.changes ?? 0);
 
   /**
    * Turns a stored row into the shape the rules read.
@@ -82,7 +82,7 @@ const Resets = (config) => {
    * @param {Row} row Row as the driver hands it in.
    * @returns {import('../../domain/reset-rules.js').ResetRow} The same row, in camelCase.
    */
-  const toResetRow = (row) => ({
+  const _toResetRow = (row) => ({
     id: row.id,
     userId: row.user_id,
     createdAt: row.created_at,
@@ -121,7 +121,7 @@ const Resets = (config) => {
    *   expiresAt: string}} row What to write.
    * @returns {boolean} True when the row was written.
    */
-  const create = (row) => changesOf(database.prepare(INSERT_TOKEN).run(
+  const create = (row) => _changesOf(database.prepare(INSERT_TOKEN).run(
     row.id, row.userId, row.tokenHash, row.expiresAt, row.createdAt,
   )) === 1;
 
@@ -134,7 +134,7 @@ const Resets = (config) => {
   const findByHash = (tokenHash) => {
     const row = database.prepare(SELECT_BY_HASH).get(tokenHash);
 
-    return row === undefined ? null : toResetRow(row);
+    return row === undefined ? null : _toResetRow(row);
   };
 
   /**
@@ -157,7 +157,7 @@ const Resets = (config) => {
    * @param {string} at Instant of the use, ISO.
    * @returns {boolean} True when this call was the one that spent it.
    */
-  const spend = (id, at) => changesOf(database.prepare(SPEND_TOKEN).run(at, id)) === 1;
+  const spend = (id, at) => _changesOf(database.prepare(SPEND_TOKEN).run(at, id)) === 1;
 
   /**
    * Spends every token of an account, after the password changed.
@@ -166,7 +166,7 @@ const Resets = (config) => {
    * @param {string} at Instant of the change, ISO.
    * @returns {number} How many tokens were closed.
    */
-  const spendAll = (userId, at) => changesOf(database.prepare(SPEND_ALL_FOR_USER).run(at, userId));
+  const spendAll = (userId, at) => _changesOf(database.prepare(SPEND_ALL_FOR_USER).run(at, userId));
 
   /**
    * Removes the tokens that have already expired.
@@ -174,7 +174,7 @@ const Resets = (config) => {
    * @param {string} at Instant of the cleanup, ISO.
    * @returns {number} How many were removed.
    */
-  const deleteExpired = (at) => changesOf(database.prepare(DELETE_EXPIRED).run(at));
+  const deleteExpired = (at) => _changesOf(database.prepare(DELETE_EXPIRED).run(at));
 
   return Object.freeze({
     draw, create, findByHash, countSince, spend, spendAll, deleteExpired, hashOf, purpose: PURPOSE,

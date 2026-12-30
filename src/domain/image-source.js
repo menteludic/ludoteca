@@ -90,7 +90,7 @@ const ImageSource = (config) => {
    * @param {Read} read Address read.
    * @returns {boolean} True when it is https.
    */
-  const isHttps = (read) => read.protocol === 'https:';
+  const _isHttps = (read) => read.protocol === 'https:';
 
   /**
    * A port of its own is another service: the default one is the only accepted.
@@ -98,7 +98,7 @@ const ImageSource = (config) => {
    * @param {Read} read Address read.
    * @returns {boolean} True when no port was written.
    */
-  const hasNoPort = (read) => read.port === '';
+  const _hasNoPort = (read) => read.port === '';
 
   /**
    * An address carrying credentials is not the one the source published.
@@ -106,7 +106,7 @@ const ImageSource = (config) => {
    * @param {Read} read Address read.
    * @returns {boolean} True when nobody is named in it.
    */
-  const hasNoCredentials = (read) => read.username === '' && read.password === '';
+  const _hasNoCredentials = (read) => read.username === '' && read.password === '';
 
   /**
    * The address has to be one of the hosts the association trusts.
@@ -114,10 +114,10 @@ const ImageSource = (config) => {
    * @param {Read} read Address read.
    * @returns {boolean} True when the host is on the list.
    */
-  const isOnATrustedHost = (read) => allowedHosts.includes(read.hostname);
+  const _isOnATrustedHost = (read) => allowedHosts.includes(read.hostname);
 
   /** What an address has to answer to be fetched. */
-  const isAllowedAddress = R.allPass([isHttps, hasNoPort, hasNoCredentials, isOnATrustedHost]);
+  const _isAllowedAddress = R.allPass([_isHttps, _hasNoPort, _hasNoCredentials, _isOnATrustedHost]);
 
   /**
    * Reads an address without letting a bad one throw.
@@ -125,7 +125,7 @@ const ImageSource = (config) => {
    * @param {*} url Anything.
    * @returns {Read | null} The address, or `null`.
    */
-  const readUrl = (url) => {
+  const _readUrl = (url) => {
     if (!isString(url) || url.trim() === '') return null;
 
     try {
@@ -142,9 +142,9 @@ const ImageSource = (config) => {
    * @returns {boolean} True when it may be downloaded.
    */
   const isAllowed = (url) => {
-    const read = readUrl(url);
+    const read = _readUrl(url);
 
-    return read !== null && isAllowedAddress(read);
+    return read !== null && _isAllowedAddress(read);
   };
 
   /**
@@ -153,7 +153,7 @@ const ImageSource = (config) => {
    * @param {*} contentType Value of `Content-Type`, or nothing.
    * @returns {string} The name of the type, or nothing.
    */
-  const mediaTypeOf = (contentType) => (isString(contentType)
+  const _mediaTypeOf = (contentType) => (isString(contentType)
     ? R.pipe(R.replace(PARAMETERS, ''), R.trim, R.toLower)(contentType)
     : '');
 
@@ -163,7 +163,7 @@ const ImageSource = (config) => {
    * @param {*} contentType Value of `Content-Type`, or nothing.
    * @returns {string | null} The extension, or `null` when it is not an image.
    */
-  const extensionOf = (contentType) => R.propOr(null, mediaTypeOf(contentType), EXTENSIONS);
+  const extensionOf = (contentType) => R.propOr(null, _mediaTypeOf(contentType), EXTENSIONS);
 
   /**
    * Tells whether a value may become a file name.
@@ -171,7 +171,7 @@ const ImageSource = (config) => {
    * @param {*} value Anything.
    * @returns {boolean} True when it is a plain name.
    */
-  const isSafeName = (value) => isString(value) && SAFE_NAME.test(value);
+  const _isSafeName = (value) => isString(value) && SAFE_NAME.test(value);
 
   /**
    * Tells whether a value is the extension of a file.
@@ -179,7 +179,7 @@ const ImageSource = (config) => {
    * @param {*} extension Anything.
    * @returns {boolean} True when it is a dot and a plain name.
    */
-  const isExtension = (extension) => isString(extension) && extension.startsWith(DOT)
+  const _isExtension = (extension) => isString(extension) && extension.startsWith(DOT)
     && SAFE_NAME.test(extension.slice(DOT.length));
 
   /**
@@ -189,7 +189,7 @@ const ImageSource = (config) => {
    * @param {*} extension Extension of the file, with its dot.
    * @returns {string | null} The name, or `null` when it cannot be one.
    */
-  const fileNameOf = (id, extension) => (isSafeName(id) && isExtension(extension)
+  const fileNameOf = (id, extension) => (_isSafeName(id) && _isExtension(extension)
     ? `${id}${extension}`
     : null);
 
@@ -199,7 +199,7 @@ const ImageSource = (config) => {
    * @param {Candidate} game Row of the catalogue.
    * @returns {boolean} True when the file is already there.
    */
-  const isStored = (game) => game.imageStatus === DONE;
+  const _isStored = (game) => game.imageStatus === DONE;
 
   /**
    * A download that failed is offered again: that is what makes the run
@@ -208,7 +208,7 @@ const ImageSource = (config) => {
    * @param {Candidate} game Row of the catalogue.
    * @returns {boolean} True when the image is still waiting.
    */
-  const isWaiting = (game) => game.imageStatus === PENDING || game.imageStatus === FAILED;
+  const _isWaiting = (game) => game.imageStatus === PENDING || game.imageStatus === FAILED;
 
   /**
    * A game whose address may not be fetched is left alone.
@@ -216,10 +216,10 @@ const ImageSource = (config) => {
    * @param {Candidate} game Row of the catalogue.
    * @returns {boolean} True when the address is one to fetch from.
    */
-  const hasAnAllowedAddress = (game) => isAllowed(game.imageUrl);
+  const _hasAnAllowedAddress = (game) => isAllowed(game.imageUrl);
 
   /** The questions a game answers before its image is fetched. */
-  const wantsDownload = R.allPass([isWaiting, hasAnAllowedAddress]);
+  const _wantsDownload = R.allPass([_isWaiting, _hasAnAllowedAddress]);
 
   /**
    * Says what has to be done with the image of a game.
@@ -227,8 +227,8 @@ const ImageSource = (config) => {
    * @type {(game: Candidate) => 'download' | 'done' | 'skip'}
    */
   const actionFor = R.cond([
-    [isStored, R.always('done')],
-    [wantsDownload, R.always('download')],
+    [_isStored, R.always('done')],
+    [_wantsDownload, R.always('download')],
     [R.T, R.always('skip')],
   ]);
 

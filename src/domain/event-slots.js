@@ -32,7 +32,7 @@ const EventSlots = (config) => {
    * @param {{startsAt: *, endsAt: *}} candidate Slot to place.
    * @returns {boolean} True when it fits.
    */
-  const fitsInside = (event, candidate) => {
+  const _fitsInside = (event, candidate) => {
     const start = time.toMs(candidate?.startsAt);
     const end = time.toMs(candidate?.endsAt);
 
@@ -49,7 +49,7 @@ const EventSlots = (config) => {
    * @param {{startsAt: *, endsAt: *}} b The other.
    * @returns {boolean} True when they overlap.
    */
-  const overlaps = (a, b) => time.toMs(a.startsAt) < time.toMs(b.endsAt)
+  const _overlaps = (a, b) => time.toMs(a.startsAt) < time.toMs(b.endsAt)
     && time.toMs(b.startsAt) < time.toMs(a.endsAt);
 
   /**
@@ -59,7 +59,7 @@ const EventSlots = (config) => {
    * @param {{startsAt: *, endsAt: *}} candidate Slot to place.
    * @returns {boolean} True when it shares a moment with one of them.
    */
-  const overlapsAny = (slots, candidate) => (slots ?? []).some((one) => overlaps(one, candidate));
+  const _overlapsAny = (slots, candidate) => (slots ?? []).some((one) => _overlaps(one, candidate));
 
   /**
    * Refuses a slot, naming what is wrong with it, or accepts it.
@@ -70,8 +70,8 @@ const EventSlots = (config) => {
    * @returns {string | null} `slotOutside`, `slotOverlap` or `null`.
    */
   const slotRefusal = (event, slots, candidate) => R.cond([
-    [R.always(!fitsInside(event, candidate)), R.always('slotOutside')],
-    [R.always(overlapsAny(slots, candidate)), R.always('slotOverlap')],
+    [R.always(!_fitsInside(event, candidate)), R.always('slotOutside')],
+    [R.always(_overlapsAny(slots, candidate)), R.always('slotOverlap')],
     [R.T, R.always(null)],
   ])();
 

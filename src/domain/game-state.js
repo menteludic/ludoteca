@@ -34,7 +34,7 @@ const GameState = () => {
    * @param {GameFacts} game Facts of one game.
    * @returns {boolean} True when retired.
    */
-  const isRetired = (game) => game.retired === true;
+  const _isRetired = (game) => game.retired === true;
 
   /**
    * Tells whether the game is out of the shelves, by a loan or by hand.
@@ -42,7 +42,7 @@ const GameState = () => {
    * @param {GameFacts} game Facts of one game.
    * @returns {boolean} True when on loan.
    */
-  const isOnLoan = (game) => game.manuallyLent === true || game.hasActiveLoan === true;
+  const _isOnLoan = (game) => game.manuallyLent === true || game.hasActiveLoan === true;
 
   /**
    * Tells whether an administrator holds the game back.
@@ -50,7 +50,7 @@ const GameState = () => {
    * @param {GameFacts} game Facts of one game.
    * @returns {boolean} True when blocked.
    */
-  const isBlocked = (game) => game.blocked === true;
+  const _isBlocked = (game) => game.blocked === true;
 
   /**
    * Calculates the state of one game.
@@ -62,9 +62,9 @@ const GameState = () => {
    * @returns {string} One of `states`.
    */
   const calculate = (game = {}) => R.cond([
-    [isRetired, R.always(STATES.RETIRED)],
-    [isOnLoan, R.always(STATES.ON_LOAN)],
-    [isBlocked, R.always(STATES.BLOCKED)],
+    [_isRetired, R.always(STATES.RETIRED)],
+    [_isOnLoan, R.always(STATES.ON_LOAN)],
+    [_isBlocked, R.always(STATES.BLOCKED)],
     [R.T, R.always(STATES.AVAILABLE)],
   ])(game);
 

@@ -66,7 +66,7 @@ const ImageImport = (config) => {
    * @param {string[]} outcomes What happened, one per game.
    * @returns {{downloaded: number, skipped: number, failed: number}} The count.
    */
-  const countOf = (outcomes) => ({...NOTHING_YET, ...R.countBy(R.identity, outcomes)});
+  const _countOf = (outcomes) => ({...NOTHING_YET, ...R.countBy(R.identity, outcomes)});
 
   /**
    * Writes what happened to the image of a game.
@@ -76,7 +76,7 @@ const ImageImport = (config) => {
    * @param {boolean} ok How the download went.
    * @returns {void}
    */
-  const record = (game, path, ok) => {
+  const _record = (game, path, ok) => {
     games.setImage(game.id, {path, status: images.stateAfter({ok})});
   };
 
@@ -86,11 +86,11 @@ const ImageImport = (config) => {
    * @param {Game} game The game.
    * @returns {Promise<'downloaded' | 'failed'>} What happened.
    */
-  const download = async (game) => {
+  const _download = async (game) => {
     const answer = await fetcher.get(String(game.imageUrl));
 
     if (answer.ok !== true || answer.value === undefined) {
-      record(game, null, false);
+      _record(game, null, false);
 
       return 'failed';
     }
@@ -102,13 +102,13 @@ const ImageImport = (config) => {
     // The address that is checked is the one the bytes really came from: a
     // redirect is a way to leave the list of trusted hosts.
     if (name === null || !images.isAllowed(url)) {
-      record(game, null, false);
+      _record(game, null, false);
 
       return 'failed';
     }
 
     if (!store.has(name)) store.save(name, bytes);
-    record(game, name, true);
+    _record(game, name, true);
 
     return 'downloaded';
   };
@@ -122,14 +122,14 @@ const ImageImport = (config) => {
    * @param {string[]} outcomes What happened so far, in order.
    * @returns {Promise<string[]>} What happened to each one.
    */
-  const runFrom = async (waiting, index, outcomes) => {
+  const _runFrom = async (waiting, index, outcomes) => {
     if (index >= waiting.length) return outcomes;
 
     const game = /** @type {Game} */ (waiting[index]);
     const asked = images.actionFor(game) === 'download';
-    const outcome = asked ? await download(game) : 'skipped';
+    const outcome = asked ? await _download(game) : 'skipped';
 
-    return runFrom(waiting, index + 1, R.append(outcome, outcomes));
+    return _runFrom(waiting, index + 1, R.append(outcome, outcomes));
   };
 
   /**
@@ -139,9 +139,9 @@ const ImageImport = (config) => {
    * @returns {Promise<{downloaded: number, skipped: number, failed: number}>} The count.
    */
   const run = async (options = {}) => {
-    const outcomes = await runFrom(games.pendingImages(options.limit), 0, []);
+    const outcomes = await _runFrom(games.pendingImages(options.limit), 0, []);
 
-    return countOf(outcomes);
+    return _countOf(outcomes);
   };
 
   return Object.freeze({run});

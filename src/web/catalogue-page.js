@@ -73,7 +73,7 @@ const CataloguePage = (config) => {
    * @param {string} key Name of the sentence.
    * @returns {string} The sentence.
    */
-  const text = (key) => /** @type {string} */ (texts[key] ?? '');
+  const _text = (key) => /** @type {string} */ (texts[key] ?? '');
 
   /**
    * Fills the holes of a sentence of the catalogue.
@@ -82,7 +82,7 @@ const CataloguePage = (config) => {
    * @param {Record<string, *>} values What goes in each hole.
    * @returns {string} The sentence, ready to be written as text.
    */
-  const filled = (sentence, values) => Object.entries(values)
+  const _filled = (sentence, values) => Object.entries(values)
     .reduce((written, [key, value]) => written.replace(`{${key}}`, String(value)), sentence);
 
   /**
@@ -91,15 +91,15 @@ const CataloguePage = (config) => {
    * @type {import('./form-fields.js').FieldRow[]}
    */
   const FIELDS = [
-    {name: 'name', label: text('name')},
-    {name: 'year', label: text('year'), kind: 'number', rules: NUMBER_RULES, isRequired: false},
-    {name: 'minPlayers', label: text('minPlayers'), kind: 'number', rules: NUMBER_RULES,
+    {name: 'name', label: _text('name')},
+    {name: 'year', label: _text('year'), kind: 'number', rules: NUMBER_RULES, isRequired: false},
+    {name: 'minPlayers', label: _text('minPlayers'), kind: 'number', rules: NUMBER_RULES,
       isRequired: false},
-    {name: 'maxPlayers', label: text('maxPlayers'), kind: 'number', rules: NUMBER_RULES,
+    {name: 'maxPlayers', label: _text('maxPlayers'), kind: 'number', rules: NUMBER_RULES,
       isRequired: false},
-    {name: 'minMinutes', label: text('minMinutes'), kind: 'number', rules: NUMBER_RULES,
+    {name: 'minMinutes', label: _text('minMinutes'), kind: 'number', rules: NUMBER_RULES,
       isRequired: false},
-    {name: 'maxMinutes', label: text('maxMinutes'), kind: 'number', rules: NUMBER_RULES,
+    {name: 'maxMinutes', label: _text('maxMinutes'), kind: 'number', rules: NUMBER_RULES,
       isRequired: false},
   ];
 
@@ -116,10 +116,10 @@ const CataloguePage = (config) => {
    * @param {GameLine} game One game.
    * @returns {*[]} The marks.
    */
-  const marksOf = (game) => [
-    game.retired ? h('span.state', {attrs: {'data-retired': 'true'}}, text('retired')) : null,
-    game.onLoan ? h('span.state', {attrs: {'data-on-loan': 'true'}}, text('onLoan')) : null,
-    game.isExpansion ? h('span.state', text('expansion')) : null,
+  const _marksOf = (game) => [
+    game.retired ? h('span.state', {attrs: {'data-retired': 'true'}}, _text('retired')) : null,
+    game.onLoan ? h('span.state', {attrs: {'data-on-loan': 'true'}}, _text('onLoan')) : null,
+    game.isExpansion ? h('span.state', _text('expansion')) : null,
   ].filter((one) => one !== null);
 
   /**
@@ -131,13 +131,13 @@ const CataloguePage = (config) => {
    * @param {GameLine} game One game.
    * @returns {*} The form.
    */
-  const retireFormOf = (game) => {
+  const _retireFormOf = (game) => {
     const blocked = game.onLoan && !game.retired;
 
     return h('form', {attrs: {method: 'post', action: `${LIST_PATH}/${game.id}/retire`}}, [
       h('input', {attrs: {type: 'hidden', name: 'retired', value: game.retired ? '0' : '1'}}),
-      h('button', {attrs: blocked ? {disabled: 'disabled', title: text('onLoanHint')} : {}},
-        game.retired ? text('reactivate') : text('retire')),
+      h('button', {attrs: blocked ? {disabled: 'disabled', title: _text('onLoanHint')} : {}},
+        game.retired ? _text('reactivate') : _text('retire')),
     ]);
   };
 
@@ -147,9 +147,9 @@ const CataloguePage = (config) => {
    * @param {GameLine} game One game.
    * @returns {*} The form.
    */
-  const copyFormOf = (game) => h('form', {
+  const _copyFormOf = (game) => h('form', {
     attrs: {method: 'post', action: `${LIST_PATH}/${game.id}/duplicate`},
-  }, h('button', text('duplicate')));
+  }, h('button', _text('duplicate')));
 
   /**
    * Builds one row of the list.
@@ -157,11 +157,11 @@ const CataloguePage = (config) => {
    * @param {GameLine} game One game.
    * @returns {*} The row.
    */
-  const rowOf = (game) => h('li', [
+  const _rowOf = (game) => h('li', [
     h('span.name', game.name),
-    ...marksOf(game),
+    ..._marksOf(game),
     game.year === null ? null : h('span.year', String(game.year)),
-    h('span.actions', [retireFormOf(game), copyFormOf(game)]),
+    h('span.actions', [_retireFormOf(game), _copyFormOf(game)]),
   ]);
 
   /**
@@ -170,14 +170,14 @@ const CataloguePage = (config) => {
    * @param {CatalogueView} view What the screen knows.
    * @returns {*} The section.
    */
-  const searchOf = (view) => h('section', [
-    h('h2', text('searchHeading')),
+  const _searchOf = (view) => h('section', [
+    h('h2', _text('searchHeading')),
     h('form', {attrs: {method: 'get', action: LIST_PATH}}, [
       h('div.field', [
-        h('label', {attrs: {for: 'q'}}, text('searchLabel')),
+        h('label', {attrs: {for: 'q'}}, _text('searchLabel')),
         h('input', {attrs: {id: 'q', name: 'q', type: 'search', value: view.term}}),
       ]),
-      h('p', h('button', {attrs: {type: 'submit'}}, text('search'))),
+      h('p', h('button', {attrs: {type: 'submit'}}, _text('search'))),
     ]),
   ]);
 
@@ -187,12 +187,12 @@ const CataloguePage = (config) => {
    * @param {CatalogueView} view What the screen knows.
    * @returns {*} The section.
    */
-  const listOf = (view) => h('section', [
-    h('h2', text('listHeading')),
-    h('p.count', filled(text('count'), {count: view.games.length})),
+  const _listOf = (view) => h('section', [
+    h('h2', _text('listHeading')),
+    h('p.count', _filled(_text('count'), {count: view.games.length})),
     view.games.length === 0
-      ? h('p.none', view.term === '' ? text('empty') : text('none'))
-      : h('ul.games', view.games.map(rowOf)),
+      ? h('p.none', view.term === '' ? _text('empty') : _text('none'))
+      : h('ul.games', view.games.map(_rowOf)),
   ]);
 
   /**
@@ -201,9 +201,9 @@ const CataloguePage = (config) => {
    * @param {CatalogueView} view What the screen knows.
    * @returns {*} The line, or nothing.
    */
-  const noticeOf = (view) => (view.notice === null ? null : h('div.summary', {
+  const _noticeOf = (view) => (view.notice === null ? null : h('div.summary', {
     attrs: {id: 'aviso', role: 'alert', tabindex: '-1'},
-  }, h('p', notices[view.notice] ?? text('refused'))));
+  }, h('p', notices[view.notice] ?? _text('refused'))));
 
   /**
    * Builds the form that writes a game by hand.
@@ -211,19 +211,19 @@ const CataloguePage = (config) => {
    * @param {CatalogueView} view What the screen knows.
    * @returns {*} The section.
    */
-  const formOf = (view) => h('section', [
-    h('h2', text('newHeading')),
+  const _formOf = (view) => h('section', [
+    h('h2', _text('newHeading')),
     fields.summaryOf(view.errors),
     fields.refusedNoteOf(view.refused, view.errors),
-    h('p.note', text('requiredNote')),
+    h('p.note', _text('requiredNote')),
     h('form', {attrs: {method: 'post', action: LIST_PATH}}, [
       ...fields.rowsWith(view.draft, view.errors)(FIELDS),
       h('div.field.check', [
         h('input', {attrs: {id: 'isExpansion', name: 'isExpansion', type: 'checkbox', value: 'on',
           ...(view.draft.isExpansion === 'on' ? {checked: 'checked'} : {})}}),
-        h('label', {attrs: {for: 'isExpansion'}}, text('isExpansion')),
+        h('label', {attrs: {for: 'isExpansion'}}, _text('isExpansion')),
       ]),
-      h('p', h('button', {attrs: {type: 'submit'}}, text('submit'))),
+      h('p', h('button', {attrs: {type: 'submit'}}, _text('submit'))),
     ]),
   ]);
 
@@ -232,7 +232,7 @@ const CataloguePage = (config) => {
    *
    * @returns {string} The title.
    */
-  const title = () => text('title');
+  const title = () => _text('title');
 
   /**
    * Builds the body of the page.
@@ -242,19 +242,19 @@ const CataloguePage = (config) => {
    */
   const body = (view) => [
     h('main', {attrs: {id: 'contenido'}}, [
-      h('h1', text('heading')),
-      h('p.lead', text('lead')),
-      noticeOf(view),
-      searchOf(view),
-      listOf(view),
-      formOf(view),
+      h('h1', _text('heading')),
+      h('p.lead', _text('lead')),
+      _noticeOf(view),
+      _searchOf(view),
+      _listOf(view),
+      _formOf(view),
       h('p.links', [
-        h('a', {attrs: {href: `${LIST_PATH}/export`}}, text('export')),
+        h('a', {attrs: {href: `${LIST_PATH}/export`}}, _text('export')),
         ' · ',
-        h('a', {attrs: {href: '/admin/events'}}, text('backToEvents')),
+        h('a', {attrs: {href: '/admin/events'}}, _text('backToEvents')),
       ]),
       h('form', {attrs: {method: 'post', action: '/logout'}},
-        h('p', h('button', {attrs: {type: 'submit'}}, text('logout')))),
+        h('p', h('button', {attrs: {type: 'submit'}}, _text('logout')))),
     ]),
   ];
 

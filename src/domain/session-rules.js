@@ -109,7 +109,7 @@ const SessionRules = (config) => {
    * @param {{row: SessionRow | null}} input The row.
    * @returns {boolean} True when there is a row.
    */
-  const isPresent = ({row}) => row !== null && utilities.isString(row.id);
+  const _isPresent = ({row}) => row !== null && utilities.isString(row.id);
 
   /**
    * Tells whether the row can be used, whatever the instant.
@@ -117,7 +117,7 @@ const SessionRules = (config) => {
    * @param {{row: SessionRow | null}} input The row.
    * @returns {boolean} True when it was not revoked and its kind is known.
    */
-  const isSound = ({row}) => row !== null && row.revokedAt === null
+  const _isSound = ({row}) => row !== null && row.revokedAt === null
     && lifetimeOf(row.kind) !== null;
 
   /**
@@ -126,7 +126,7 @@ const SessionRules = (config) => {
    * @param {{row: SessionRow | null, at: number}} input Row and instant.
    * @returns {boolean} True when it is past its end, or there is no row.
    */
-  const isExpired = ({row, at}) => row === null || at > row.expiresAt;
+  const _isExpired = ({row, at}) => row === null || at > row.expiresAt;
 
   /**
    * Tells whether a counter session has been idle too long. A web session is
@@ -135,7 +135,7 @@ const SessionRules = (config) => {
    * @param {{row: SessionRow | null, at: number}} input Row and instant.
    * @returns {boolean} True when the idle window has passed.
    */
-  const isIdle = ({row, at}) => row !== null && row.kind === KINDS.COUNTER
+  const _isIdle = ({row, at}) => row !== null && row.kind === KINDS.COUNTER
     && at > (row.lastSeenAt ?? at) + COUNTER_IDLE_MILLIS;
 
   /**
@@ -148,10 +148,10 @@ const SessionRules = (config) => {
    * @returns {boolean} True when the session is still good for a request.
    */
   const isUsable = (input) => R.allPass([
-    isPresent,
-    isSound,
-    R.complement(isExpired),
-    R.complement(isIdle),
+    _isPresent,
+    _isSound,
+    R.complement(_isExpired),
+    R.complement(_isIdle),
   ])(input);
 
   return Object.freeze({kinds: KINDS, lifetimeOf, expiryOf, isUsable});

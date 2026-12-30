@@ -70,7 +70,7 @@ const CatalogueCsv = () => {
    * @param {*} value What the game carries, or nothing.
    * @returns {string} The cell.
    */
-  const cellOf = R.pipe(asText, R.when(R.test(NEEDS_QUOTES), quote));
+  const _cellOf = R.pipe(asText, R.when(R.test(NEEDS_QUOTES), quote));
 
   /**
    * Writes one line of the table.
@@ -78,8 +78,8 @@ const CatalogueCsv = () => {
    * @param {object} game One game.
    * @returns {string} The line.
    */
-  const rowOf = (game) => COLUMNS
-    .map((column) => cellOf(/** @type {Record<string, *>} */ (game)[column])).join(',');
+  const _rowOf = (game) => COLUMNS
+    .map((column) => _cellOf(/** @type {Record<string, *>} */ (game)[column])).join(',');
 
   /**
    * Writes the whole catalogue.
@@ -87,7 +87,7 @@ const CatalogueCsv = () => {
    * @param {object[]} games The games.
    * @returns {string} The file, line by line.
    */
-  const render = (games) => [COLUMNS.join(','), ...games.map(rowOf)].join(EOL) + EOL;
+  const render = (games) => [COLUMNS.join(','), ...games.map(_rowOf)].join(EOL) + EOL;
 
   return Object.freeze({render});
 };

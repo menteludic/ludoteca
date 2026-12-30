@@ -35,7 +35,7 @@ const KeyMaterial = () => {
    * @param {string} text The value as it arrived.
    * @returns {boolean} True when it is 64 hexadecimal characters.
    */
-  const isHexKey = (text) => text.length === HEX_LENGTH && HEX_DIGITS.test(text);
+  const _isHexKey = (text) => text.length === HEX_LENGTH && HEX_DIGITS.test(text);
 
   /**
    * Tells whether a text is a key written in base64.
@@ -46,7 +46,7 @@ const KeyMaterial = () => {
    * @param {string} text The value as it arrived.
    * @returns {boolean} True when it is 32 bytes of canonical base64.
    */
-  const isBase64Key = (text) => {
+  const _isBase64Key = (text) => {
     const bytes = Buffer.from(text, 'base64');
 
     return bytes.length === KEY_BYTES && bytes.toString('base64') === text;
@@ -58,7 +58,7 @@ const KeyMaterial = () => {
    * @param {string} text 64 hexadecimal characters.
    * @returns {Buffer} The 32 bytes.
    */
-  const hexKeyOf = (text) => Buffer.from(text, 'hex');
+  const _hexKeyOf = (text) => Buffer.from(text, 'hex');
 
   /**
    * Reads a key written in base64.
@@ -66,22 +66,22 @@ const KeyMaterial = () => {
    * @param {string} text 44 characters of base64.
    * @returns {Buffer} The 32 bytes.
    */
-  const base64KeyOf = (text) => Buffer.from(text, 'base64');
+  const _base64KeyOf = (text) => Buffer.from(text, 'base64');
 
   /**
    * Answers that a text is not a key.
    *
    * @returns {null} Nothing.
    */
-  const noKey = () => null;
+  const _noKey = () => null;
 
   /**
    * Reads the value in the way it is written: hexadecimal, base64, or nothing.
    */
   const readKey = R.cond([
-    [isHexKey, hexKeyOf],
-    [isBase64Key, base64KeyOf],
-    [R.T, noKey],
+    [_isHexKey, _hexKeyOf],
+    [_isBase64Key, _base64KeyOf],
+    [R.T, _noKey],
   ]);
 
   /**

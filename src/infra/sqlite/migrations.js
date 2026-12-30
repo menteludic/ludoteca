@@ -216,7 +216,7 @@ const Migrations = ({database, clock}) => {
    *
    * @returns {void}
    */
-  const ensureLedger = () => {
+  const _ensureLedger = () => {
     database.exec(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         id         INTEGER PRIMARY KEY,
@@ -233,7 +233,7 @@ const Migrations = ({database, clock}) => {
    * @returns {{applied: number, version: number}} Applied count and final version.
    */
   const apply = () => {
-    ensureLedger();
+    _ensureLedger();
     const done = new Set(
       /** @type {Array<{id: number}>} */ (database.prepare('SELECT id FROM schema_migrations').all())
         .map((row) => row.id),

@@ -84,14 +84,14 @@ const Auth = (config) => {
    *
    * @type {(value: *) => Outcome}
    */
-  const ok = (value) => result.ok(value);
+  const _ok = (value) => result.ok(value);
 
   /**
    * Builds a failed outcome with a stable code.
    *
    * @type {(code: string, params?: object) => Outcome}
    */
-  const fail = (code, params) => result.fail(code, params);
+  const _fail = (code, params) => result.fail(code, params);
 
   /**
    * Tells whether the form is refused by RF-101.
@@ -99,7 +99,7 @@ const Auth = (config) => {
    * @param {Input} input What the form sent.
    * @returns {boolean} True when something is not right.
    */
-  const isRefused = (input) => form.refuseOf(input) !== null;
+  const _isRefused = (input) => form.refuseOf(input) !== null;
 
   /**
    * Answers the refusal of a form, naming the field.
@@ -107,7 +107,7 @@ const Auth = (config) => {
    * @param {Input} input What the form sent.
    * @returns {Outcome} The refusal.
    */
-  const refusedForm = (input) => fail('VALIDATION', {field: form.refuseOf(input)});
+  const _refusedForm = (input) => _fail('VALIDATION', {field: form.refuseOf(input)});
 
   /**
    * Reads the address as typed, normalised.
@@ -115,7 +115,7 @@ const Auth = (config) => {
    * @param {Input} input What the form sent.
    * @returns {string} The address, trimmed and lowered.
    */
-  const typedEmailOf = (input) => /** @type {string} */ (input.email).trim().toLowerCase();
+  const _typedEmailOf = (input) => /** @type {string} */ (input.email).trim().toLowerCase();
 
   /**
    * Reads the address when it is a string.
@@ -123,8 +123,8 @@ const Auth = (config) => {
    * @param {Input} input What the form sent.
    * @returns {string | null} The address, or `null` when it is not one.
    */
-  const normalisedEmailOf = (input) => (utilities.isString(input.email)
-    ? typedEmailOf(input)
+  const _normalisedEmailOf = (input) => (utilities.isString(input.email)
+    ? _typedEmailOf(input)
     : null);
 
   /**
@@ -133,7 +133,7 @@ const Auth = (config) => {
    * @param {Input} input Credentials as typed.
    * @returns {string} The password, or the empty string when it is not one.
    */
-  const typedPasswordOf = (input) => (utilities.isString(input.password)
+  const _typedPasswordOf = (input) => (utilities.isString(input.password)
     ? /** @type {string} */ (input.password)
     : '');
 
@@ -143,9 +143,9 @@ const Auth = (config) => {
    * @param {Input} input What the form sent.
    * @returns {NewAccount} The account.
    */
-  const accountToWrite = (input) => ({
-    email: /** @type {string} */ (normalisedEmailOf(input)),
-    passwordHash: passwords.hash(typedPasswordOf(input)),
+  const _accountToWrite = (input) => ({
+    email: /** @type {string} */ (_normalisedEmailOf(input)),
+    passwordHash: passwords.hash(_typedPasswordOf(input)),
     firstName: /** @type {string} */ (input.firstName).trim(),
     createdAt: clock.toIso(input.at),
   });
@@ -155,12 +155,12 @@ const Auth = (config) => {
    *
    * @type {(input: Input) => Outcome}
    */
-  const signUp = (input) => {
-    const userId = users.create(accountToWrite(input));
+  const _signUp = (input) => {
+    const userId = users.create(_accountToWrite(input));
 
     return userId === null
-      ? fail('EMAIL_TAKEN')
-      : ok(webSession.open(userId, input.at));
+      ? _fail('EMAIL_TAKEN')
+      : _ok(webSession.open(userId, input.at));
   };
 
   /**
@@ -169,8 +169,8 @@ const Auth = (config) => {
    * @type {(input: Input) => Outcome}
    */
   const register = R.cond([
-    [isRefused, refusedForm],
-    [R.T, signUp],
+    [_isRefused, _refusedForm],
+    [R.T, _signUp],
   ]);
 
   /**
@@ -179,8 +179,8 @@ const Auth = (config) => {
    * @param {Input} input Credentials as typed.
    * @returns {Account | null} The account, or `null` when nothing matched.
    */
-  const accountOfCredentials = (input) => {
-    const email = normalisedEmailOf(input);
+  const _accountOfCredentials = (input) => {
+    const email = _normalisedEmailOf(input);
 
     return email === null ? null : users.findByEmail(email);
   };
@@ -191,7 +191,7 @@ const Auth = (config) => {
    * @param {Account | null} account The account, or `null` when nothing matched.
    * @returns {string} The stored hash, or the decoy.
    */
-  const storedHashOf = (account) => account?.passwordHash ?? decoyHash;
+  const _storedHashOf = (account) => account?.passwordHash ?? decoyHash;
 
   /**
    * Tells whether the typed password matches the account, decoy included.
@@ -200,8 +200,8 @@ const Auth = (config) => {
    * @param {Account | null} account The account behind the address.
    * @returns {boolean} True when it matches.
    */
-  const matchesPassword = (input, account) => passwords.matches(
-    typedPasswordOf(input), storedHashOf(account),
+  const _matchesPassword = (input, account) => passwords.matches(
+    _typedPasswordOf(input), _storedHashOf(account),
   );
 
   /**
@@ -210,7 +210,7 @@ const Auth = (config) => {
    * @param {Account} account The account that matched.
    * @returns {boolean} True when it has to be rewritten.
    */
-  const needsFreshFactors = (account) => passwords.needsRehash(storedHashOf(account));
+  const _needsFreshFactors = (account) => passwords.needsRehash(_storedHashOf(account));
 
   /**
    * Rewrites the hash of an account with the current factors.
@@ -219,10 +219,10 @@ const Auth = (config) => {
    * @param {Account} account The account that matched.
    * @returns {Account} The same account, now stored with current factors.
    */
-  const rewriteFactors = (input, account) => {
+  const _rewriteFactors = (input, account) => {
     users.setPasswordHash({
       userId: account.id,
-      passwordHash: passwords.hash(typedPasswordOf(input)),
+      passwordHash: passwords.hash(_typedPasswordOf(input)),
       updatedAt: clock.toIso(input.at),
     });
 
@@ -236,8 +236,8 @@ const Auth = (config) => {
    * @param {Account} account The account that matched.
    * @returns {Account} The account, with current factors or as it was.
    */
-  const withFreshFactors = (input, account) => (needsFreshFactors(account)
-    ? rewriteFactors(input, account)
+  const _withFreshFactors = (input, account) => (_needsFreshFactors(account)
+    ? _rewriteFactors(input, account)
     : account);
 
   /**
@@ -246,11 +246,11 @@ const Auth = (config) => {
    * @type {(input: Input) => Outcome}
    */
   const login = (input) => {
-    const account = accountOfCredentials(input);
+    const account = _accountOfCredentials(input);
 
-    return account !== null && matchesPassword(input, account)
-      ? ok(webSession.open(withFreshFactors(input, account).id, input.at))
-      : fail('INVALID_CREDENTIALS');
+    return account !== null && _matchesPassword(input, account)
+      ? _ok(webSession.open(_withFreshFactors(input, account).id, input.at))
+      : _fail('INVALID_CREDENTIALS');
   };
 
   /**
@@ -262,8 +262,8 @@ const Auth = (config) => {
     const found = sessions.identify({token: input.token ?? '', at: input.at});
 
     return found === null
-      ? fail('UNAUTHENTICATED')
-      : ok({userId: found.userId, kind: found.kind});
+      ? _fail('UNAUTHENTICATED')
+      : _ok({userId: found.userId, kind: found.kind});
   };
 
   /**
@@ -271,7 +271,7 @@ const Auth = (config) => {
    *
    * @type {(input: Input) => Outcome}
    */
-  const logout = (input) => ok({
+  const logout = (input) => _ok({
     closed: sessions.revoke({token: input.token ?? '', at: input.at}),
   });
 
