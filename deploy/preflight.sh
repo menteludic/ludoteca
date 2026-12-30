@@ -41,7 +41,7 @@ for env in prod stg; do
   if [ -f "$base/.env" ]; then
     perms=$(stat -c '%a' "$base/.env")
     [ "$perms" = "600" ] && ok ".env exists (600)" || bad ".env has mode $perms, expected 600"
-    for k in ENV_NAME TAG BASE_URL TRUST_PROXY_HOPS DATABASE_PATH IMAGES_DIR DNI_KEY SMTP_FROM; do
+    for k in ENV_NAME TAG BASE_URL TRUST_PROXY_HOPS DATABASE_PATH IMAGES_DIR DNI_KEY SMTP_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
       if [ -n "$(env_value "$base/.env" "$k")" ]; then :; else bad "$k missing from .env"; fi
     done
     hops=$(env_value "$base/.env" TRUST_PROXY_HOPS)

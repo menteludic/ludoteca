@@ -8,6 +8,7 @@ import {readFileSync} from 'node:fs';
 
 import {AccountForm} from '../domain/account-form.js';
 import {Auth} from '../app/auth.js';
+import {GoogleWiring} from './google.js';
 import {Catalogue} from '../app/catalogue.js';
 import {CatalogueCopy} from '../domain/catalogue-copy.js';
 import {CatalogueCsv} from '../domain/catalogue-csv.js';
@@ -91,6 +92,24 @@ const dniKey = () => {
 
 /** Public address the letters link to. */
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4000';
+
+/**
+ * Reads one of the two values the client registered in Google has, which have
+ * to be there: a screen that offers a way in that cannot work is worse than an
+ * application that does not start.
+ *
+ * @param {string} name Name of the variable.
+ * @returns {string} Its value.
+ */
+const googleValue = (name) => {
+  const value = process.env[name];
+
+  if (value === undefined || value === '') {
+    throw new Error(`${name} must be set: the way in with Google needs it`);
+  }
+
+  return value;
+};
 
 /** The cookie is Secure unless a plain http test server says otherwise. */
 const SECURE_COOKIE = (process.env.COOKIE_SECURE ?? 'true') !== 'false';
@@ -228,6 +247,20 @@ const catalogue = Catalogue({
 /** The session cookie, built once and used by every mount. */
 const sessionCookie = SessionCookie({name: 'ludoteca_session', secure: SECURE_COOKIE});
 
+/** The way in with Google: the case of use and the cookie of the attempt. */
+const google = GoogleWiring({
+  dependencies,
+  users,
+  webSession,
+  clock: time,
+  utilities,
+  fetch,
+  baseUrl: BASE_URL,
+  clientId: googleValue('GOOGLE_CLIENT_ID'),
+  clientSecret: googleValue('GOOGLE_CLIENT_SECRET'),
+  secure: SECURE_COOKIE,
+});
+
 startServer({
   dependencies,
   time,
@@ -245,6 +278,8 @@ startServer({
   catalogue,
   users,
   cookie: sessionCookie,
+  attemptCookie: google.attemptCookie,
+  googleLogin: google.googleLogin,
   port: PORT,
   version: VERSION,
 });

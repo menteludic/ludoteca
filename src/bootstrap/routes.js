@@ -49,6 +49,8 @@ const HOST = '0.0.0.0';
  * @property {*} catalogue Use cases of the catalogue.
  * @property {*} users Accounts and roles.
  * @property {*} cookie Session cookie.
+ * @property {*} attemptCookie Cookie of the attempt in flight with Google.
+ * @property {*} googleLogin The two halves of the way in with Google.
  * @property {number} port Port to listen on.
  * @property {string} version Version served.
  */
@@ -61,7 +63,8 @@ const HOST = '0.0.0.0';
  */
 const startServer = (config) => {
   const {dependencies, time, clock, log, problem, messages, health, database, schema, auth,
-    profile, recovery, events, catalogue, users, cookie, port, version} = config;
+    profile, recovery, events, catalogue, users, cookie, attemptCookie, googleLogin, port,
+    version} = config;
 
   const html = Html();
   const template = PageTemplate({html});
@@ -87,8 +90,10 @@ const startServer = (config) => {
       now: clock()}),
   });
 
-  AuthRoutes({dependencies, auth, profile, recovery, cookie, clock: time, problem, messages})
-    .mount(handler);
+  AuthRoutes({
+    dependencies, auth, profile, recovery, cookie, attemptCookie, googleLogin,
+    clock: time, problem, messages, log,
+  }).mount(handler);
 
   const instantText = InstantText({time});
 

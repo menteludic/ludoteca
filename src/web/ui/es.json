@@ -30,7 +30,11 @@
       "VALIDATION": "Revisa los datos: hay algo que no encaja.",
       "NOT_FOUND": "Esa dirección no existe.",
       "INTERNAL": "Algo ha fallado por nuestra parte.",
-      "RESET_TOKEN_INVALID": "El enlace no es válido o ha caducado. Pide uno nuevo."
+      "RESET_TOKEN_INVALID": "El enlace no es válido o ha caducado. Pide uno nuevo.",
+      "OAUTH_REFUSED": "Has dicho que no a Google. Puedes entrar con tu correo y contraseña.",
+      "OAUTH_STATE": "La vuelta de Google no coincide con la entrada que empezaste. Prueba otra vez.",
+      "OAUTH_IDENTITY": "Google no ha confirmado quién eres. Prueba otra vez.",
+      "OAUTH_CONFLICT": "Ese correo ya está vinculado a otra cuenta de Google. Pide ayuda a quien organiza."
     }
   },
   "mail": {
@@ -68,7 +72,10 @@
       "password": "Contraseña",
       "submit": "Entrar",
       "failed": "El correo o la contraseña no coinciden.",
-      "requiredNote": "Los campos marcados con * son obligatorios."
+      "requiredNote": "Los campos marcados con * son obligatorios.",
+      "google": "Entrar con Google",
+      "orPassword": "o entra con tu correo y contraseña",
+      "googleFailed": "No se ha podido entrar con Google. Prueba otra vez o entra con tu correo."
     },
     "admin": {
       "title": "Ludoteca · Eventos",

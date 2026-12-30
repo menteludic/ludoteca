@@ -68,6 +68,7 @@ const fixture = (over = {}) => {
     dependencies: Dependencies(),
     events: {
       list: () => store,
+      stateAt: () => ({open: null, contenders: 0, needsAttention: false}),
       create: (draft, createdBy) => {
         seen.created.push({draft, createdBy});
 
@@ -144,7 +145,7 @@ test('the way in paints the form, empty', () => {
   let painted = '';
 
   actions.handleLoginForm(/** @type {any} */ ({
-    req: {header: () => null},
+    req: {header: () => null, query: () => undefined},
     html: (body) => {
       painted = body;
 

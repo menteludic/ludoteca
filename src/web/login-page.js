@@ -9,6 +9,10 @@
  * @typedef {object} LoginView
  * @property {string} email What was typed, so a failed attempt does not empty it.
  * @property {boolean} failed True when the attempt was refused.
+ * @property {boolean} [canGoogle] True when the event that is open lets people in
+ *   with Google (RF-103).
+ * @property {boolean} [googleFailed] True when Google sent the person back with a
+ *   failure.
  */
 
 /**
@@ -66,6 +70,10 @@ const LoginPage = (config) => {
       h('p.lead', text('lead')),
       view.failed ? h('div.summary', {attrs: {id: 'resumen', role: 'alert', tabindex: '-1'}},
         h('p', text('failed'))) : null,
+      view.googleFailed === true ? h('div.summary',
+        {attrs: {id: 'resumen', role: 'alert', tabindex: '-1'}},
+        h('p', text('googleFailed'))) : null,
+      view.canGoogle === true ? googleWayIn() : null,
       h('p.note', text('requiredNote')),
       h('form', {attrs: {method: 'post', action: '/login'}}, [
         fieldOf({name: 'email', label: text('email'), type: 'email', value: view.email}),
@@ -74,6 +82,17 @@ const LoginPage = (config) => {
       ]),
     ]),
   ];
+
+  /**
+   * Builds the way in with Google: a plain link, so there is no JavaScript and
+   * nothing to post (RF-102).
+   *
+   * @returns {*} The link and the sentence that separates it from the form.
+   */
+  const googleWayIn = () => h('div.google', [
+    h('a.button', {attrs: {href: '/auth/google', rel: 'nofollow'}}, text('google')),
+    h('p.note', text('orPassword')),
+  ]);
 
   return Object.freeze({title, body});
 };

@@ -108,7 +108,14 @@ const fixture = () => {
     profile,
     recovery,
     cookie: SessionCookie({name: 'ludoteca_session', secure: false}),
+    attemptCookie: SessionCookie({name: 'ludoteca_oauth', secure: false}),
+    googleLogin: {
+      begin: () => ({ok: true, value: {url: 'https://accounts.google.com/o/oauth2/v2/auth',
+        state: 'state-1', verifier: 'verifier-1', maxAgeSeconds: 600}}),
+      complete: async () => ({ok: false, error: {code: 'OAUTH_STATE'}}),
+    },
     clock,
+    log: () => {},
     problem: Problem({problems, titles: messages.problems.titles}),
     messages,
   }).mount(handler);

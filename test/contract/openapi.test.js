@@ -100,7 +100,14 @@ const buildApp = () => {
     profile: stubs.profile,
     recovery: stubs.recovery,
     cookie: stubs.cookie,
+    attemptCookie: stubs.cookie,
+    googleLogin: {
+      begin: () => ({ok: true, value: {url: 'https://accounts.google.com/o/oauth2/v2/auth',
+        state: 'state-1', verifier: 'verifier-1', maxAgeSeconds: 600}}),
+      complete: async () => ({ok: false, error: {code: 'OAUTH_STATE'}}),
+    },
     clock: {nowMs: () => 0},
+    log: () => {},
     problem: Problem({problems: Problems(), titles: {404: 'No encontrado', 500: 'Error interno'}}),
     messages: {problems: {titles: {}, details: {}}},
   }).mount(handler);

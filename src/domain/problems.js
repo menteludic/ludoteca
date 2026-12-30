@@ -6,8 +6,9 @@
  * so a code cannot appear in one route with one status and in another with a
  * different one. Appendix D fixes the eleven codes of the business rules;
  * `NOT_FOUND` and `INTERNAL` are the two answers the transport produces on its
- * own. The wording of `title` and `detail` lives in the catalogue of texts, not
- * here.
+ * own, and the four `OAUTH_*` are what the way in with Google answers with
+ * (RF-102, SEC-03). The wording of `title` and `detail` lives in the catalogue
+ * of texts, not here.
  *
  * The statuses are ADR-021: the appendix declares `Conflict` for a broken
  * business rule and `Forbidden` for a missing permission, and the rest follow
@@ -33,6 +34,10 @@ const CATALOG = Object.freeze({
   IMPORT_BLOCKED: Object.freeze({status: 409}),
   EMAIL_TAKEN: Object.freeze({status: 409}),
   INVALID_CREDENTIALS: Object.freeze({status: 401}),
+  OAUTH_REFUSED: Object.freeze({status: 401}),
+  OAUTH_STATE: Object.freeze({status: 400}),
+  OAUTH_IDENTITY: Object.freeze({status: 401}),
+  OAUTH_CONFLICT: Object.freeze({status: 409}),
   UNAUTHENTICATED: Object.freeze({status: 401}),
   VALIDATION: Object.freeze({status: 400}),
   RESET_TOKEN_INVALID: Object.freeze({status: 400}),

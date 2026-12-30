@@ -280,6 +280,10 @@ components:
         - IMPORT_BLOCKED
         - EMAIL_TAKEN
         - INVALID_CREDENTIALS
+        - OAUTH_REFUSED
+        - OAUTH_STATE
+        - OAUTH_IDENTITY
+        - OAUTH_CONFLICT
         - UNAUTHENTICATED
         - VALIDATION
         - RESET_TOKEN_INVALID
