@@ -86,10 +86,23 @@ const ScreenActions = (config) => {
   const handleLoginForm = (c) => {
     const person = personOf(c);
 
-    return person !== null && person.isAdmin
-      ? goTo(c, ADMIN_PATH)
-      : paint(c, pages.login, {email: '', failed: false});
+    if (person !== null && person.isAdmin) return goTo(c, ADMIN_PATH);
+
+    return paint(c, pages.login, {
+      email: '',
+      failed: false,
+      googleFailed: c.req.query('google') === 'failed',
+      canGoogle: canGoogleAt(clock.nowMs()),
+    });
   };
+
+  /**
+   * Tells whether the event that is open lets people in with Google (RF-103).
+   *
+   * @param {number} at Instant the screen is asked at.
+   * @returns {boolean} True when the way in with Google is offered.
+   */
+  const canGoogleAt = (at) => events.stateAt(clock.toIso(at)).open?.allowGoogle === true;
 
   /**
    * Opens a session from the form and sends the browser to the events.

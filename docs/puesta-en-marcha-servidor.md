@@ -230,12 +230,16 @@ Propiedad `ubuntu:ubuntu`, modo `0600`.
 | `DNI_KEY` | `openssl rand -hex 32` (o `-base64 32`) | **otra distinta** | AES-256-GCM. Si se pierde, los DNI no se recuperan |
 | `SMTP_URL` | `smtps://…` | vacío | Sin correo en staging: el enlace se escribe en el log |
 | `SMTP_FROM` | `ludoteca@mail.floyd303.com` | igual | Subdominio con SPF/DKIM/DMARC |
+| `GOOGLE_CLIENT_ID` | cliente «Ludoteca producción» | cliente «Ludoteca pruebas» | Los crea una persona en la consola de Google: recorrido en `registro-google-oauth.md` (ADR-028) |
+| `GOOGLE_CLIENT_SECRET` | el de ese cliente | **otro distinto** | Un secreto de pruebas no abre producción |
 | `BGG_TOKEN` | *(vacío hasta que haya token)* | igual | Descarga de miniaturas |
 | `LOG_LEVEL` | `info` | `debug` | — |
 
 No hay `APP_PORT`: no se publica ningún puerto en el host. Si un `.env` lo conserva de una prueba anterior, no molesta, pero no se usa.
 
-Las claves `DNI_KEY` de staging y producción son **distintas**: nunca se copian datos reales a staging, y una clave filtrada en pruebas no abre los DNI de producción.
+Las claves `DNI_KEY` y los secretos de Google de staging y producción son **distintos**: nunca se copian datos reales a staging, y una clave filtrada en pruebas no abre los DNI ni las cuentas de producción.
+
+`GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` son obligatorios: la aplicación no arranca sin ellos, porque la pantalla de acceso ofrece «Entrar con Google» y una forma de entrar que no puede funcionar es peor que un arranque que se detiene. La dirección de retorno no se configura aquí: el código la construye como `${BASE_URL}/auth/google/callback`, y esa es la que tiene que estar autorizada en la consola de Google.
 
 ### 1.6 Proxy: dos proxy hosts
 

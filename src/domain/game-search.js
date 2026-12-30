@@ -26,23 +26,45 @@ const EDGES = /^ +| +$/g;
  *   Frozen module.
  */
 const GameSearch = () => {
+  // Tells whether a value is text, which is what a comparison can be made on.
+  const _isText = (/** @type {*} */ value) => typeof value === 'string';
+
+  // Splits the accents from the letters they sit on.
+  const _decomposed = (/** @type {string} */ text) => text.normalize('NFD');
+
+  // Takes the marks above the letters out.
+  const _withoutMarks = (/** @type {string} */ text) => text.replace(COMBINING_MARKS, '');
+
+  // Reads everything in lower case.
+  const _lowered = (/** @type {string} */ text) => text.toLowerCase();
+
+  // Leaves one space where a word ends and another begins.
+  const _withSingleSpaces = (/** @type {string} */ text) => text.replace(WORD_BREAKS, ' ');
+
+  // Takes the spaces at the ends out.
+  const _withoutEdges = (/** @type {string} */ text) => text.replace(EDGES, '');
+
+  // Reads the text a comparison is made on: lower case, no accents, single spaces.
+  const _normalised = R.pipe(
+    _decomposed,
+    _withoutMarks,
+    _lowered,
+    _withSingleSpaces,
+    _withoutEdges,
+  );
+
+  // Tells whether a name answers a question, both already normalised.
+  const _contains = (/** @type {string} */ asked, /** @type {string} */ name) =>
+    name !== '' && name.includes(asked);
+
   /**
    * Reads the text a comparison is made on.
    *
    * @param {*} value Anything that arrived.
-   * @returns {string} Lower case, no accents, single spaces; empty when there is nothing.
+   * @returns {string} Lower case, no accents, single spaces; empty when there is
+   *   nothing to read.
    */
-  const normalize = (value) => {
-    if (typeof value !== 'string') return '';
-
-    return R.pipe(
-      (text) => text.normalize('NFD'),
-      (text) => text.replace(COMBINING_MARKS, ''),
-      (text) => text.toLowerCase(),
-      (text) => text.replace(WORD_BREAKS, ' '),
-      (text) => text.replace(EDGES, ''),
-    )(value);
-  };
+  const normalize = (value) => (_isText(value) ? _normalised(value) : '');
 
   /**
    * Tells whether a name answers what the player is looking for.
@@ -57,11 +79,7 @@ const GameSearch = () => {
   const matches = (term, name) => {
     const asked = normalize(term);
 
-    if (asked === '') return true;
-
-    const found = normalize(name);
-
-    return found !== '' && found.includes(asked);
+    return asked === '' ? true : _contains(asked, normalize(name));
   };
 
   return Object.freeze({normalize, matches});

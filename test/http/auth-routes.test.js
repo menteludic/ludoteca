@@ -11,6 +11,7 @@ import {Auth} from '../../src/app/auth.js';
 import {WebSession} from '../../src/app/web-session.js';
 import {Profile} from '../../src/app/profile.js';
 import {Recovery} from '../../src/app/recovery.js';
+import {ResetLetter} from '../../src/app/reset-letter.js';
 import {ResetRules} from '../../src/domain/reset-rules.js';
 import {Resets} from '../../src/infra/auth/resets.js';
 import {Dni} from '../../src/domain/dni.js';
@@ -95,11 +96,10 @@ const fixture = () => {
     users,
     passwords,
     mail: {send: () => true},
-    messages,
+    letter: ResetLetter({messages, baseUrl: 'https://ludoteca.example'}),
     result: Result(),
     clock,
     utilities,
-    baseUrl: 'https://ludoteca.example',
   });
 
   AuthRoutes({
@@ -108,7 +108,14 @@ const fixture = () => {
     profile,
     recovery,
     cookie: SessionCookie({name: 'ludoteca_session', secure: false}),
+    attemptCookie: SessionCookie({name: 'ludoteca_oauth', secure: false}),
+    googleLogin: {
+      begin: () => ({ok: true, value: {url: 'https://accounts.google.com/o/oauth2/v2/auth',
+        state: 'state-1', verifier: 'verifier-1', maxAgeSeconds: 600}}),
+      complete: async () => ({ok: false, error: {code: 'OAUTH_STATE'}}),
+    },
     clock,
+    log: () => {},
     problem: Problem({problems, titles: messages.problems.titles}),
     messages,
   }).mount(handler);

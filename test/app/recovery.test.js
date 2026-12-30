@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import {Dependencies} from '../../src/domain/dependencies.js';
 import {Recovery} from '../../src/app/recovery.js';
+import {ResetLetter} from '../../src/app/reset-letter.js';
 import {ResetRules} from '../../src/domain/reset-rules.js';
 import {Result} from '../../src/domain/result.js';
 import {Utilities} from '../../src/domain/utilities.js';
@@ -56,13 +57,15 @@ const fixture = () => {
     users,
     passwords,
     mail: {send: (letter) => letters.push(letter)},
-    messages: {
-      mail: {reset: {subject: 'Restablecer la contraseña', body: 'Abre {link} y elige otra.'}},
-    },
+    letter: ResetLetter({
+      messages: {
+        mail: {reset: {subject: 'Restablecer la contraseña', body: 'Abre {link} y elige otra.'}},
+      },
+      baseUrl: 'https://ludoteca.example',
+    }),
     result: Result(),
     clock: calendar,
     utilities,
-    baseUrl: 'https://ludoteca.example',
   });
 
   return {recovery, letters, database, close: () => database.close()};

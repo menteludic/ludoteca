@@ -307,3 +307,52 @@ Lighthouse de accesibilidad 100, contraste AA (7:1 en mostrador) y las cifras de
 RNF-06. `src/web/admin-page.js` se parte en la página (la lista) y el formulario
 (`src/web/admin-form.js`), y las reglas de las franjas salen a
 `src/domain/event-slots.js`.
+
+## ADR-028 · El acceso con Google se registra en un proyecto de la asociación, con un cliente por entorno
+
+**Contexto.** P21 necesita un cliente OAuth que solo se puede crear a mano en la
+consola de Google. Las decisiones de ese registro —con qué cuenta, de qué tipo,
+cuántos clientes, qué permisos— son caras de revertir: un proyecto en modo
+Personal no se puede convertir en Externo, el tipo de un cliente no se cambia
+después, y un permiso de más obliga a pasar por la revisión de Google. Además, la
+dirección de retorno tiene que coincidir carácter a carácter con la que el código
+pida, así que el registro y el código son una sola decisión repartida en dos
+sitios.
+
+**Decisión.**
+
+- **El proyecto vive en la cuenta de Google de la asociación**, con un segundo
+  propietario nombrado, y se llama `ludoteca`. Una cuenta personal ataría la
+  aplicación a la continuidad de una persona.
+- **Tipo de usuario Externo** (*External*), no *Personal*.
+- **Dos clientes en el mismo proyecto**, `Ludoteca producción` y `Ludoteca
+  pruebas`, con el secreto de cada uno en el `.env` de su entorno: la misma regla
+  que `DNI_KEY`, un secreto de pruebas no abre producción. La pantalla de
+  consentimiento (nombre y permisos) es del proyecto y la comparten.
+- **Solo `openid`, `userinfo.email` y `userinfo.profile`.** Son no sensibles: no
+  hay revisión de Google para publicar, no hay aviso de aplicación no verificada y
+  no se activa ninguna API.
+- **La dirección de retorno es `${BASE_URL}/auth/google/callback`** y no una
+  variable nueva: la ruta ya está fijada en el anexo B del documento de proyecto
+  («Matriz de permisos por endpoint») y `BASE_URL` ya está en cada `.env`. Se
+  autorizan tres: producción, staging y `http://localhost:4000` (Google exime a
+  `localhost` del HTTPS).
+- **Verificación de marca no solicitada por ahora**: el usuario verá el dominio en
+  la pantalla de consentimiento en lugar del nombre. Se puede pedir más adelante,
+  cuando exista página de privacidad pública (PEN-21), sin tocar el código.
+
+**Alternativa descartada.** Un solo cliente compartido por los dos entornos: más
+corto de montar, pero un secreto filtrado en pruebas serviría para producción. Un
+proyecto por entorno: dos pantallas de consentimiento y dos listas de audiencia
+que mantener a cambio de nada, porque las bases de datos ya son distintas y
+staging nunca lleva datos reales. Modo Personal: ata el proyecto a una sola
+cuenta y no admite que entren otras personas.
+
+**Consecuencia.** El recorrido manual, con las direcciones y los clics exactos,
+está en `docs/registro-google-oauth.md`, y el pendiente que lo asigna a una
+persona es PEN-35. P21 leerá `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` de
+entorno; cuando exista, `deploy/preflight.sh` los pedirá entre las claves
+obligatorias del `.env`, como hoy pide `IMAGES_DIR`. Si la asociación quiere su
+nombre y su icono en la pantalla de consentimiento, hacen falta el dominio
+verificado en Search Console y una página de privacidad publicada: es la única
+parte de este registro que depende de otro pendiente.

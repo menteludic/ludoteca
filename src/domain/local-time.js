@@ -49,6 +49,15 @@ const LocalTime = (config) => {
   const _pad = (value) => String(value).padStart(DIGITS_IN_A_DAY_FIELD, '0');
 
   /**
+   * Builds the question that tells whether a formatted part is the field asked
+   * for.
+   *
+   * @param {string} type Field name, as the calendar names it.
+   * @returns {(part: {type: string, value: string}) => boolean} The question.
+   */
+  const _isTheField = (type) => (part) => part.type === type;
+
+  /**
    * Reads the calendar fields of an instant, in the configured zone.
    *
    * @param {number} instant Milliseconds since the epoch.
@@ -64,7 +73,7 @@ const LocalTime = (config) => {
      * @param {string} type Field name, as the calendar names it.
      * @returns {number} Its value, or `NaN` when the field is missing.
      */
-    const _pick = (type) => Number(parts.find((part) => part.type === type)?.value ?? NaN);
+    const _pick = (type) => Number(parts.find(_isTheField(type))?.value ?? NaN);
 
     return {
       year: _pick('year'),
@@ -109,6 +118,26 @@ const LocalTime = (config) => {
   const _allAreNumbers = R.all(_isNumber);
 
   /**
+   * Builds the question that tells whether an instant reads back as the day and
+   * the hour that were asked for. The hours a zone skips do not read back.
+   *
+   * @param {{year: number, month: number, day: number, clockTime: string}} asked
+   *   What the person wrote on the wall.
+   * @returns {(instant: number) => boolean} The question.
+   */
+  const _readsBackAs = (asked) => (instant) => {
+    const local = _fields(instant);
+
+    return local.year === asked.year && local.month === asked.month && local.day === asked.day
+      && `${_pad(local.hour)}:${_pad(local.minute)}` === asked.clockTime;
+  };
+
+  // Reads the first of the instants that fit, or nothing when none does.
+  const _firstOf = (/** @type {number[]} */ instants) => (instants.length === 0
+    ? null
+    : Math.min(...instants));
+
+  /**
    * Turns a date and a time read on the wall into an instant.
    *
    * Two offsets can be in force around a change: the day before and the day
@@ -124,6 +153,7 @@ const LocalTime = (config) => {
   const toInstant = (date, clockTime) => {
     const [year, month, day] = date.split('-').map(Number);
     const [hour, minute] = clockTime.split(':').map(Number);
+
     if (!_allAreNumbers([year, month, day, hour, minute])) return null;
 
     const wall = time.fromUtcFields({
@@ -143,16 +173,16 @@ const LocalTime = (config) => {
 
     const real = offsets
       .map((offset) => wall - offset)
-      .filter((instant) => {
-        const local = _fields(instant);
+      .filter(_readsBackAs({
+        year: /** @type {number} */ (year),
+        month: /** @type {number} */ (month),
+        day: /** @type {number} */ (day),
+        clockTime,
+      }));
 
-        return local.year === year && local.month === month && local.day === day
-          && `${_pad(local.hour)}:${_pad(local.minute)}` === clockTime;
-      });
+    const first = _firstOf(real);
 
-    if (real.length === 0) return null;
-
-    return time.toIso(Math.min(...real));
+    return first === null ? null : time.toIso(first);
   };
 
   /**

@@ -7,6 +7,7 @@
 | `POST /auth/register` | ○ | — | — | — | — | — |
 | `POST /auth/login` | ○ | — | — | — | — | — |
 | `POST /auth/logout` | — | ● | ● | ● | ● | ● |
+| `GET /auth/google` | ○ | — | — | — | — | — |
 | `GET /auth/google/callback` | ○ | — | — | — | — | — |
 | `GET /auth/facebook/callback` | ○ | — | — | — | — | — |
 | `POST /auth/password/forgot` | ○ | — | — | — | — | — |

@@ -66,11 +66,18 @@ const CollectionImport = (config) => {
    */
   const _readFrom = async (index, raw) => {
     const page = await _readPage(index, raw.length);
+    const gathered = [...raw, ...page.games];
 
-    if (page.last) return {raw: [...raw, ...page.games], total: page.total};
-
-    return _readFrom(index + 1, [...raw, ...page.games]);
+    return page.last
+      ? {raw: gathered, total: page.total}
+      : _readFrom(index + 1, gathered);
   };
+
+  // Reads one raw game as an entry, whatever the source called its fields.
+  const _entryOf = (/** @type {*} */ one) => entry.fromLudoya(one);
+
+  // Tells whether a raw game became an entry.
+  const _isAnEntry = (/** @type {*} */ one) => one !== null;
 
   /**
    * Turns the raw games into entries, counting the ones that are not games.
@@ -79,8 +86,7 @@ const CollectionImport = (config) => {
    * @returns {{entries: Entry[], skipped: number}} Entries and what was left out.
    */
   const _entriesOf = (raw) => {
-    const entries = /** @type {Entry[]} */ (
-      raw.map((one) => entry.fromLudoya(one)).filter((one) => one !== null));
+    const entries = /** @type {Entry[]} */ (raw.map(_entryOf).filter(_isAnEntry));
 
     return {entries, skipped: raw.length - entries.length};
   };

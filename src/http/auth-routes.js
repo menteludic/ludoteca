@@ -9,15 +9,18 @@
  */
 
 import {AuthActions} from './auth-actions.js';
+import {OAuthActions} from './oauth-actions.js';
 
 /**
  * Builds the mount of the authentication routes.
  *
- * @param {import('./auth-actions.js').AuthActionsConfig} config Dependencies.
+ * @param {import('./auth-actions.js').AuthActionsConfig
+ *   & import('./oauth-actions.js').OAuthActionsConfig} config Dependencies.
  * @returns {{mount: (app: import('hono').Hono) => import('hono').Hono}} Frozen mount.
  */
 const AuthRoutes = (config) => {
   const actions = AuthActions(config);
+  const oauth = OAuthActions(config);
 
   /**
    * Registers the routes on the application.
@@ -29,6 +32,8 @@ const AuthRoutes = (config) => {
     app.post('/auth/register', actions.handleSignUp);
     app.post('/auth/login', actions.handleSignIn);
     app.post('/auth/logout', actions.handleSignOut);
+    app.get('/auth/google', oauth.handleGoogleStart);
+    app.get('/auth/google/callback', oauth.handleGoogleCallback);
     app.get('/me', actions.handleReadProfile);
     app.patch('/me', actions.handleUpdateProfile);
     app.post('/auth/forgot', actions.handleForgotPassword);

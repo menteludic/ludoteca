@@ -7,7 +7,7 @@ Pensado para un evento real: 600 juegos, 1.500 asistentes al día, 120 préstamo
 ## Estado
 
 **En construcción, desplegado.** Hay servicio con `/health`, base de datos con
-migraciones, alta y entrada de personas, perfil con DNI cifrado, sesiones,
+migraciones, alta y entrada de personas (con correo o con Google), perfil con DNI cifrado, sesiones,
 recuperación de contraseña, roles, eventos con sus franjas y su página pública, y
 el catálogo importado de Ludoya con su pantalla de administración. Faltan el
 préstamo, el mostrador, las estadísticas y la interfaz del jugador. El plan por

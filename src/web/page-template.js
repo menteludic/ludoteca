@@ -73,10 +73,13 @@ footer { margin-top: 3rem; font-size: .85rem; color: #6b6155; }
 .field.check input[type=checkbox] { width: 1.4rem; height: 1.4rem; margin: 0; flex: none; }
 .field.check label { margin: 0; }
 .error { display: block; color: #8a1c12; font-weight: 600; margin-top: .25rem; }
-button {
+button, a.button {
   font: inherit; font-weight: 700; padding: .6rem 1.1rem; border: 0;
   border-radius: .45rem; background: #17603a; color: #fff; cursor: pointer;
 }
+a.button { display: inline-block; text-decoration: none; }
+.google { margin: 0 0 1.5rem; }
+.google .note { margin: .4rem 0 0; }
 ul.events, ul.games { list-style: none; margin: 0; padding: 0; }
 ul.events li, ul.games li {
   display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem;
