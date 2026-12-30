@@ -15,11 +15,8 @@
 import * as R from 'ramda';
 
 /** The dependencies every case of use needs. */
-const NEEDED = ['resets', 'rules', 'users', 'passwords', 'mail', 'messages', 'result', 'clock',
-  'utilities', 'baseUrl'];
-
-/** Path the letter links to. */
-const RESET_PATH = '/reset';
+const NEEDED = ['resets', 'rules', 'users', 'passwords', 'mail', 'letter', 'result', 'clock',
+  'utilities'];
 
 /**
  * @typedef {object} RecoveryConfig
@@ -31,13 +28,12 @@ const RESET_PATH = '/reset';
  *   and policy.
  * @property {{send: (letter: {to: string, subject: string, text: string}) => *}} mail
  *   Where the letter goes.
- * @property {{mail: {reset: {subject: string, body: string}}}} messages Texts the
- *   person reads.
+ * @property {import('./reset-letter.js').ResetLetterShape} letter Subject, body and
+ *   the address the link points at.
  * @property {import('../domain/result.js').ResultShape} result Builders of `{ok}` and
  *   `{fail}`.
  * @property {{toIso: (ms: number) => string, toMs: (value: *) => number}} clock Instants.
  * @property {import('../domain/utilities.js').UtilitiesShape} utilities Predicates.
- * @property {string} baseUrl Public address of the application, for the link.
  */
 
 /**
@@ -81,7 +77,7 @@ const Recovery = (config) => {
   const {requireAll} = dependencies;
 
   const deps = requireAll('Recovery', NEEDED, config ?? {});
-  const {resets, rules, users, passwords, mail, messages, result, clock, utilities, baseUrl} = deps;
+  const {resets, rules, users, passwords, mail, letter, result, clock, utilities} = deps;
 
   /**
    * Builds a successful outcome.
@@ -108,27 +104,6 @@ const Recovery = (config) => {
     : null);
 
   /**
-   * Builds the link the letter carries.
-   *
-   * @param {string} token Token in clear.
-   * @returns {string} Absolute address of the form.
-   */
-  const _linkOf = (token) => `${baseUrl}${RESET_PATH}?token=${token}`;
-
-  /**
-   * Writes the letter that carries a link.
-   *
-   * @param {string} email Where it goes.
-   * @param {string} token Token in clear.
-   * @returns {*} Whatever the transport answered.
-   */
-  const _sendLetter = (email, token) => mail.send({
-    to: email,
-    subject: messages.mail.reset.subject,
-    text: messages.mail.reset.body.replace('{link}', _linkOf(token)),
-  });
-
-  /**
    * Reads whether the account may still ask inside the hour.
    *
    * @param {string} userId Account asking.
@@ -139,16 +114,8 @@ const Recovery = (config) => {
     recent: resets.countSince(userId, rules.windowStartOf(at)),
   });
 
-  /**
-   * Draws a token and stores its hash, or answers nothing when the limit is full.
-   *
-   * @param {string} userId Account asking.
-   * @param {number} at Instant of the ask, in milliseconds.
-   * @returns {string | null} The token in clear, or `null`.
-   */
-  const _issueToken = (userId, at) => {
-    if (!_mayAskNow(userId, at)) return null;
-
+  // Draws a token and stores its hash, for an account that may still ask.
+  const _drawAndStore = (/** @type {string} */ userId, /** @type {number} */ at) => {
     const drawn = resets.draw();
     const createdAt = clock.toIso(at);
 
@@ -160,15 +127,47 @@ const Recovery = (config) => {
   };
 
   /**
+   * Draws a token and stores its hash, or answers nothing when the limit is full.
+   *
+   * @param {string} userId Account asking.
+   * @param {number} at Instant of the ask, in milliseconds.
+   * @returns {string | null} The token in clear, or `null`.
+   */
+  const _issueToken = (userId, at) => (_mayAskNow(userId, at)
+    ? _drawAndStore(userId, at)
+    : null);
+
+  // Tells whether a token was drawn.
+  const _wasDrawn = (/** @type {string | null} */ token) => token !== null;
+
+  // Builds the step that sends the letter to one address, and answers the token
+  // it was given, so it can sit in the middle of a chain.
+  const _sendLetterFor = (/** @type {string} */ email) => (/** @type {string} */ token) => {
+    mail.send({to: email, ...letter.of(token)});
+
+    return token;
+  };
+
+  /**
    * Sends the link to one account, if the account exists and may ask.
    *
    * @param {Ask} input Account and instant.
-   * @returns {void}
+   * @returns {string | null} The token that was drawn, or `null`.
    */
-  const _sendToKnownAccount = (input) => {
-    const token = _issueToken(input.account.id, input.at);
+  const _sendToKnownAccount = (input) => R.ifElse(
+    _wasDrawn,
+    _sendLetterFor(input.account.email),
+    R.identity,
+  )(_issueToken(input.account.id, input.at));
 
-    if (token !== null) _sendLetter(input.account.email, token);
+  // Tells whether the address has an account behind it.
+  const _hasAccount = (/** @type {{account: Account | null}} */ {account}) => account !== null;
+
+  // Asks the account for a link, and answers what it was given.
+  const _askKnownAccount = (/** @type {{account: Account | null, at: number}} */ input) => {
+    _sendToKnownAccount({account: /** @type {Account} */ (input.account), at: input.at});
+
+    return input;
   };
 
   /**
@@ -180,7 +179,7 @@ const Recovery = (config) => {
     const email = _emailOf(input);
     const account = email === null ? null : users.findByEmail(email);
 
-    if (account !== null) _sendToKnownAccount({account, at: input.at});
+    R.when(_hasAccount, _askKnownAccount)({account, at: input.at});
 
     return _ok({sent: true});
   };
@@ -220,8 +219,13 @@ const Recovery = (config) => {
     return _ok({userId: input.row.userId});
   };
 
+  // Answers a token that cannot be used: not there, used, or already expired.
+  const _refuseTheToken = () => _fail('RESET_TOKEN_INVALID');
+
   /**
-   * Spends the token and changes the password.
+   * Spends the token and changes the password. The token is spent before the
+   * password is written, so two clicks on the same link cannot both succeed and
+   * the second one finds nothing to spend.
    *
    * @param {RecoveryInput} input Token and the new password.
    * @returns {Outcome} The account, or the refusal.
@@ -229,13 +233,11 @@ const Recovery = (config) => {
   const _spendAndWrite = (input) => {
     const row = _rowOf(input);
 
-    if (row === null || !rules.isUsable({row, at: input.at})) return _fail('RESET_TOKEN_INVALID');
+    if (row === null || !rules.isUsable({row, at: input.at})) return _refuseTheToken();
 
-    const spent = resets.spend(row.id, clock.toIso(input.at));
-
-    return spent
+    return resets.spend(row.id, clock.toIso(input.at))
       ? _writePassword({row, password: input.password, at: input.at})
-      : _fail('RESET_TOKEN_INVALID');
+      : _refuseTheToken();
   };
 
   /**

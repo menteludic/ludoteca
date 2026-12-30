@@ -125,15 +125,11 @@ const GoogleLogin = (config) => {
   const _namesOurPerson = (/** @type {{claims: object | null, at: number}} */ {claims, at}) =>
     claims !== null && identity.claimsAreOurs({claims, clientId, at});
 
-  /**
-   * Reads the person Google named, or nothing when the answer is not one of
-   * ours. Two steps, each one able to say no on its own: the exchange, and the
-   * claims behind the token it handed back.
-   *
-   * @param {{code: string, verifier: string, at: number}} input What to exchange.
-   * @returns {Promise<GooglePerson | null>} Who it is, or `null`.
-   */
-  const _personOf = async ({code, verifier, at}) => {
+  // Reads the person Google named, or nothing when the answer is not one of ours.
+  // Two steps, each one able to say no on its own: the exchange, and the claims
+  // behind the token it handed back.
+  const _personOf = async (/** @type {{code: string, verifier: string, at: number}} */
+    {code, verifier, at}) => {
     const exchanged = await google.exchange({code, verifier});
 
     if (exchanged === null) return null;
@@ -156,29 +152,18 @@ const GoogleLogin = (config) => {
     return input;
   };
 
-  /**
-   * Opens the session of an account that is already there, linking it first when
-   * it had no Google behind it.
-   *
-   * @param {KnownInput} input Account, the person and how they meet.
-   * @returns {{userId: string, token: string, maxAgeSeconds: number}} The session.
-   */
-  const _openKnown = (input) => {
+  // Opens the session of an account that is already there, linking it first when
+  // it had no Google behind it.
+  const _openKnown = (/** @type {KnownInput} */ input) => {
     const linked = R.when(R.always(_needsLinking(input.linkage)), _linkToGoogle)(input);
 
     return webSession.open(linked.account.id, input.at);
   };
 
-  /**
-   * Creates the account of somebody who arrived with Google and had none, and
-   * opens its session. No password is stored: the account only enters with
-   * Google (the schema allows a hash that is not there).
-   *
-   * @param {KnownInput} input The person and the instant.
-   * @returns {Outcome} The session, or a conflict when the address was taken in
-   *   the meantime.
-   */
-  const _createWithGoogle = ({person, at}) => {
+  // Creates the account of somebody who arrived with Google and had none, and
+  // opens its session. No password is stored: the account only enters with Google
+  // (the schema allows a hash that is not there).
+  const _createWithGoogle = (/** @type {KnownInput} */ {person, at}) => {
     const userId = users.create({
       email: person.email,
       passwordHash: null,

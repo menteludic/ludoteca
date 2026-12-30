@@ -16,6 +16,7 @@ import {CatalogueForm} from '../domain/catalogue-form.js';
 import {WebSession} from '../app/web-session.js';
 import {Profile} from '../app/profile.js';
 import {Recovery} from '../app/recovery.js';
+import {ResetLetter} from '../app/reset-letter.js';
 import {ResetRules} from '../domain/reset-rules.js';
 import {Resets} from '../infra/auth/resets.js';
 import {Events as EventsUse} from '../app/events.js';
@@ -194,11 +195,10 @@ const recovery = Recovery({
   users,
   passwords,
   mail,
-  messages,
+  letter: ResetLetter({messages, baseUrl: BASE_URL}),
   result: Result(),
   clock: time,
   utilities,
-  baseUrl: BASE_URL,
 });
 
 /**
