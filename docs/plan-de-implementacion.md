@@ -111,6 +111,7 @@ Cuando un paso no se pueda ejecutar (sin VPS, sin token de BGG, sin aplicación 
 | Destino de las copias fuera del VPS | P39 | Roberto (PEN-01) | Copia diaria en `/data/backups` y traslado manual hasta acordar `restic`/`rclone` |
 | Token de aplicación de BGG | P20 | Roberto (registro en BGG) | Catálogo sin miniaturas y marcador con la inicial; `image_url` del CSV como respaldo |
 | Aplicación de Facebook | P21 | Roberto / la asociación | Facebook desactivado por evento; Google y cuenta local cubren el caso |
+| Aplicación de Google (cliente OAuth) | P21 | Roberto (`docs/registro-google-oauth.md`, PEN-35) | Sin ella no hay «Entrar con Google»; queda el acceso con correo y contraseña |
 | Proveedor de correo y registros DNS | P15, P39 | Sysop | Doble del transporte en pruebas; en producción, enlace a bandeja de spam (documentado) |
 
 ## 5. Lo que no está en este plan
