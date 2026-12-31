@@ -79,4 +79,10 @@ const GameState = () => {
  * @property {boolean} [hasActiveLoan] A loan of this game is still open.
  */
 
+/**
+ * @typedef {object} GameStateShape
+ * @property {(game: GameFacts) => string} calculate
+ * @property {Readonly<Record<string, string>>} states
+ */
+
 export {GameState};
