@@ -356,3 +356,25 @@ obligatorias del `.env`, como hoy pide `IMAGES_DIR`. Si la asociación quiere su
 nombre y su icono en la pantalla de consentimiento, hacen falta el dominio
 verificado en Search Console y una página de privacidad publicada: es la única
 parte de este registro que depende de otro pendiente.
+
+## ADR-029 · El código de 6 caracteres se guarda como hash
+
+- **Contexto.** RF-401 devuelve, junto al QR, un código de 6 caracteres que la
+  persona puede leer en voz alta y el mostrador teclear. El modelo de datos no le
+  daba sitio: `qr_tokens` guarda `token_hash`, `loan_id`, `expires_at` y `used_at`,
+  y el código no cabe en ninguno de ellos.
+- **Decisión.** La migración 4 añade `code_hash BLOB` a `qr_tokens`, con índice
+  único. El código se dibuja con el mismo cuidado que el token —seis caracteres
+  de un alfabeto sin vocales y sin `0`, `1`, `I`, `L` ni `O`, para que nadie lo
+  lea mal— y se guarda solo su SHA-256, igual que el token (SEC-12). Un código
+  tecleado se hashea y se busca por ese hash.
+- **Alternativa.** Guardarlo en claro: se lee mejor al depurar, pero deja en la
+  base un valor con el que se puede localizar un préstamo ajeno. Y dejarlo fuera
+  de P22 para decidirlo en el mostrador (P27): el requisito lo pide en la
+  respuesta de la solicitud, así que llegaríamos a P27 con una columna menos y
+  una prueba menos.
+- **Consecuencia.** `/health` publica `schema: 4`. `code_hash` admite `NULL`,
+  porque una migración no puede añadir `NOT NULL` sin valor por defecto: las
+  filas escritas antes de la migración 4 no tienen código y el repositorio las
+  trata como «sin código». La unicidad la garantiza la base, no una comprobación
+  previa, así que dos solicitudes no pueden compartir código ni por accidente.

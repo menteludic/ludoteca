@@ -197,6 +197,14 @@ const MIGRATIONS = [
       CREATE INDEX games_search ON games(search_name);
     `,
   },
+  {
+    id: 4,
+    name: 'qr_code',
+    sql: `
+      ALTER TABLE qr_tokens ADD COLUMN code_hash BLOB;
+      CREATE UNIQUE INDEX qr_code ON qr_tokens(code_hash);
+    `,
+  },
 ];
 
 /**

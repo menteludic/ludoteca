@@ -13,7 +13,7 @@
 | `games` | `id`, `bgg_id`, `name`, `year`, `copy_label`, `image_path`, `image_status`, `retired`, `notes`, `created_at` | índice `bgg_id`, `name` |
 | `event_games` | `event_id`, `game_id`, `blocked`, `block_reason`, `manually_lent`, `updated_by`, `updated_at` | PK `(event_id, game_id)` |
 | `loans` | `id`, `event_id`, `game_id`, `user_id`, `status`, `requested_at`, `delivered_at`, `delivered_by`, `returned_at`, `returned_by`, `closed_reason`, `corrected`, `version` | índice `(game_id, status)`, `(user_id, status)` |
-| `qr_tokens` | `token_hash`, `loan_id`, `expires_at`, `used_at` | PK `token_hash`, índice `loan_id` |
+| `qr_tokens` | `token_hash`, `loan_id`, `expires_at`, `used_at`, `code_hash` | PK `token_hash`, índice único `code_hash`, índice `loan_id` |
 | `audit_log` | `id`, `actor_id`, `action`, `entity`, `entity_id`, `data`, `created_at`, `prev_hash`, `hash` | índice `(entity, entity_id)`, `(created_at)` |
 | `settings` | `key`, `value` | PK `key` |
 
